@@ -1,17 +1,17 @@
 {
-  "days": 251,
-  "commits": 14254,
-  "tests": 7917,
+  "days": 252,
+  "commits": 14345,
+  "tests": 7953,
   "endpoints": 96,
-  "linesOfCode": 1692504,
+  "linesOfCode": 1700776,
   "repos": 52,
   "testScope": {
-    "total": 7917,
+    "total": 7953,
     "byType": {
       "e2e": 1258,
       "integration": 1560,
       "smoke": 1,
-      "unit": 4939
+      "unit": 4975
     },
     "untyped_total": 159,
     "reporting": 18,
@@ -21,5 +21,5 @@
     "floor": true,
     "audited_floor": null
   },
-  "updatedAt": "2026-11-28T12:39:06Z"
+  "updatedAt": "2026-11-29T12:51:02Z"
 }
