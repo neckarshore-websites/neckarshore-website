@@ -36,7 +36,7 @@
     "sync:test-scope-reasons": "bash scripts/sync-test-scope-reasons.sh"
   },
   "dependencies": {
-    "@upstash/redis": "1.41.0",
+    "@upstash/redis": "1.41.1",
     "gray-matter": "4.0.3",
     "lucide-react": "1.80.0",
     "marked": "18.3.0",
