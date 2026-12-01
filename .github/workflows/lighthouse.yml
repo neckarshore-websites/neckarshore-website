@@ -11,6 +11,8 @@ on:
     branches: [main]
   schedule:
     # Weekly Monday 06:00 UTC — catches drift from CDN/dependency changes
+    # Since 2026-12-01 the schedule measures the LIVE site (job lighthouse-live,
+    # AD-65 layer 3); push and pull_request keep the localhost gate.
     - cron: "0 6 * * 1"
 
 # Least-privilege default token — this workflow only reads the repo (reports
@@ -21,6 +23,9 @@ permissions:
 jobs:
   lighthouse:
     name: Lighthouse (Desktop + Mobile)
+    # The localhost gate for pushes and pull requests; the weekly schedule runs
+    # lighthouse-live below instead.
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 20
 
@@ -59,3 +64,61 @@ jobs:
           path: .lighthouse/
           retention-days: 14
           include-hidden-files: true
+
+  # WEEKLY LIVE RUN (AD-65 layer 3, planning #4006 element 5, #4005 ruling 2): the
+  # public site itself, not a localhost build. It asserts the page's own <title>
+  # first, because Vercel can answer 200 with a bot-defence page that would still
+  # get a score. It reports to the one healthchecks row shared by all weekly
+  # Lighthouse runs; bob arms that row and sets HC_PING_LIGHTHOUSE_LIVE, and until
+  # then the report step is skipped. A deliberate title change on the site changes
+  # LIVE_TITLE here and its line in neckarshore-ai/live-checks websites-live.toml.
+  lighthouse-live:
+    name: Lighthouse live (weekly)
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    env:
+      LIGHTHOUSE_URL: https://neckarshore.ai/
+      LIVE_TITLE: "neckarshore.ai — Software Development. Closer to Home."
+      HC_PING: ${{ secrets.HC_PING_LIGHTHOUSE_LIVE }}
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Assert the live page is the real site
+        run: |
+          curl -fsSL --retry 3 --max-time 30 "$LIGHTHOUSE_URL" -o "$RUNNER_TEMP/live.html"
+          if ! grep -qF "<title>${LIVE_TITLE}</title>" "$RUNNER_TEMP/live.html"; then
+            echo "::error::$LIGHTHOUSE_URL does not carry its expected title"
+            exit 1
+          fi
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run Lighthouse against the live site
+        run: npm run lighthouse:quick
+
+      - name: Upload Lighthouse reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: lighthouse-live-reports
+          path: .lighthouse/
+          retention-days: 14
+          include-hidden-files: true
+
+      - name: Report to healthchecks
+        if: always() && env.HC_PING != ''
+        env:
+          JOB_STATUS: ${{ job.status }}
+        run: |
+          suffix=""
+          if [ "$JOB_STATUS" != "success" ]; then suffix="/fail"; fi
+          curl -fsS -m 10 --retry 3 --data-raw "$GITHUB_REPOSITORY lighthouse-live $JOB_STATUS $LIGHTHOUSE_URL" "$HC_PING$suffix" > /dev/null
