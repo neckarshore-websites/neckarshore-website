@@ -342,3 +342,31 @@ test("-S sort: output is key-canonical (byte-identical after a second jq -S pass
   assert.equal(second.status, 0, second.stderr);
   assert.equal(raw, second.stdout, "output must already be -S canonical (a second -S pass is a no-op)");
 });
+
+// --- red[] and unmigrated[] (2026-12-04, AD-66 point 5 (a)) — same 3-way as missing[] ---------
+
+for (const field of ["red", "unmigrated"]) {
+  test(`${field}[] 3-way: product-name / raw-slug / privates Repo, never a private slug raw`, () => {
+    const out = run(
+      {
+        total: 0,
+        byType: {},
+        per_repo: [],
+        [field]: [
+          "omnopsis-ai/omnopsis-backend", // named_private + override → product name
+          "neckarshore-websites/goldoni-website", // public → raw slug
+          "neckarshore-ai/dev-environment", // not in named-set → withheld
+        ],
+      },
+      ["omnopsis-ai/omnopsis-backend", "neckarshore-websites/goldoni-website"],
+      { "omnopsis-ai/omnopsis-backend": "Omnopsis" },
+      ["omnopsis-ai/omnopsis-backend"],
+    );
+    assert.deepEqual(out[field], ["Omnopsis", "neckarshore-websites/goldoni-website", "privates Repo"]);
+  });
+
+  test(`${field}[] absent → tolerated (defaults to [])`, () => {
+    const out = run({ total: 0, byType: {}, per_repo: [] }, ["o/open"]);
+    assert.deepEqual(out[field], []);
+  });
+}
