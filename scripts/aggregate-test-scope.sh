@@ -85,8 +85,9 @@ while IFS=$'\t' read -r OWNER NAME SLUG; do
   # declared or per_repo — and is named in red[] with a WARN. Visible, never a silent 0. Only the
   # literal `true` is red; an absent field is the pre-contract shape and stays green (fail-soft).
   if jq -e '.red == true' "$FILE" >/dev/null 2>&1; then
-    DETAIL=$(jq -r '.red_detail // "no red_detail"' "$FILE")
-    echo "WARN: ${SLUG} — stats.json says red:true (${DETAIL}); contributing 0" >&2
+    # red_detail is NOT printed: it can name a private repo's failing test, and the Actions log of
+    # this public repo is readable by anyone. The slug is printed, as the missing WARN already does.
+    echo "WARN: ${SLUG} — stats.json says red:true; contributing 0" >&2
     printf '%s\n' "$SLUG" >> "$RED_FILE"
     continue
   fi

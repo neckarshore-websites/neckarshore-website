@@ -543,7 +543,8 @@ test("red producer contributes nothing and is named in red[] with a WARN", () =>
   assert.deepEqual(json.red, ["o/red"]);
   assert.deepEqual(json.missing, [], "red is its own class, not missing");
   assert.ok(!json.per_repo.some((r) => r.repo === "o/red"), "no per_repo row for a red producer");
-  assert.match(stderr, /o\/red — stats\.json says red:true \(1 failed: parser\)/);
+  assert.match(stderr, /o\/red — stats\.json says red:true; contributing 0/);
+  assert.ok(!stderr.includes("1 failed: parser"), "red_detail must not reach the public log");
 });
 
 test("a red producer keeps its seed row out (no old green number for a red repo)", () => {
