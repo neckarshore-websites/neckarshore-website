@@ -592,3 +592,10 @@ test("a producer without tests.counting 'passed' is named in unmigrated[] and st
   assert.equal(json.total, 15, "unmigrated producers are not zeroed before the binding date");
   assert.deepEqual(json.unmigrated, ["o/odd", "o/old"]);
 });
+
+test("a non-numeric declared value is dropped and never aborts the run", () => {
+  const odd = { repo: "o/odd", tests: { total: 2, byType: { unit: 2 }, declared: { e2e: "4", unit: 3 } } };
+  const { json, status } = runAggregator([{ owner: "o", name: "odd", statsPath: "s.json", stats: odd }]);
+  assert.equal(status, 0);
+  assert.deepEqual(json.declared, { unit: 3 });
+});

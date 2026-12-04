@@ -100,7 +100,8 @@ while IFS=$'\t' read -r OWNER NAME SLUG; do
   fi
 
   # Declared counts (executed-but-ungated or listed): summed per type BESIDE total, never into it.
-  jq -c '.tests.declared // {} | if type == "object" then . else {} end' "$FILE" >> "$DECLARED_FILE"
+  # Numbers only: a string value ("4") would abort the sum below under set -e and stop the publish.
+  jq -c '.tests.declared // {} | if type == "object" then with_entries(select(.value | type == "number")) else {} end' "$FILE" >> "$DECLARED_FILE"
 
   # Normalize the per-repo contribution. byType/lenses/endpoints degrade gracefully if absent.
   jq -c --arg slug "$SLUG" '{
