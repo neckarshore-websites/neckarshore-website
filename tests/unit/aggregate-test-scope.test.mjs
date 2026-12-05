@@ -599,3 +599,11 @@ test("a non-numeric declared value is dropped and never aborts the run", () => {
   assert.equal(status, 0);
   assert.deepEqual(json.declared, { unit: 3 });
 });
+
+test("a red producer whose emitted .repo differs from its config slug still lands in slug_mismatch[]", () => {
+  const { json } = runAggregator([
+    { owner: "o", name: "old", statsPath: "s.json", stats: { ...RED, repo: "o/new" } },
+  ]);
+  assert.deepEqual(json.red, ["o/old"]);
+  assert.deepEqual(json.slug_mismatch, [{ config: "o/old", emitted: "o/new" }]);
+});

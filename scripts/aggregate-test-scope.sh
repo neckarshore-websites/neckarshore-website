@@ -80,6 +80,13 @@ while IFS=$'\t' read -r OWNER NAME SLUG; do
   # row out too, or the seed would publish an old green number for a repo whose suite is red.
   printf '%s\n' "$SLUG" >> "$LIVE_SLUG_FILE"
 
+  # The CONFIG slug is what live-wins matches on (see LIVE_SLUGS below). A producer whose emitted
+  # .repo differs from it (a repo renamed upstream, config not yet followed) is recorded as a pair —
+  # visible, never fatal. An absent .repo is not a mismatch (it falls back to the config slug).
+  # Recorded BEFORE the red gate, so a renamed red repo stays visible too (CodeRabbit on #420).
+  jq -c --arg slug "$SLUG" 'select(.repo != null and .repo != $slug) | {config: $slug, emitted: .repo}' \
+    "$FILE" >> "$MISMATCH_FILE"
+
   # Red gate (AD-66 point 5 (a), design #4209 section 4): a producer whose own run was not fully
   # green (`.red == true`) contributes NOTHING — not to total, byType, untyped_total, endpoints,
   # declared or per_repo — and is named in red[] with a WARN. Visible, never a silent 0. Only the
@@ -113,11 +120,6 @@ while IFS=$'\t' read -r OWNER NAME SLUG; do
     endpoints: (.endpoints // 0)
   }' "$FILE" >> "$PER_REPO_FILE"
 
-  # The CONFIG slug is what live-wins matches on (see LIVE_SLUGS below). A producer whose emitted
-  # .repo differs from it (a repo renamed upstream, config not yet followed) is recorded as a pair —
-  # visible, never fatal. An absent .repo is not a mismatch (it falls back to the config slug).
-  jq -c --arg slug "$SLUG" 'select(.repo != null and .repo != $slug) | {config: $slug, emitted: .repo}' \
-    "$FILE" >> "$MISMATCH_FILE"
 done < <(jq -r '.repos[] | select(.statsPath != null) | [.owner, .name, (.owner + "/" + .name)] | @tsv' "$CONFIG")
 
 MISSING_JSON=$(sort "$MISSING_FILE" | jq -R . | jq -s .)
