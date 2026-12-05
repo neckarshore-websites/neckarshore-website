@@ -379,6 +379,9 @@ test.describe("Content surface — /test-management (KI-Testen detail)", () => {
     const slugs: string[] = [
       ...(scope.per_repo ?? []).map((r: { repo: string }) => r.repo),
       ...(scope.missing ?? []),
+      // Since 2026-12-04 (AD-66 point 5 (a)) two more slug arrays reach this file.
+      ...(scope.red ?? []),
+      ...(scope.unmigrated ?? []),
     ];
     for (const slug of slugs) {
       if (slug.includes("/")) {

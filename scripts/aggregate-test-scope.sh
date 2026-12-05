@@ -60,7 +60,10 @@ PER_REPO_FILE=$(mktemp)
 MISSING_FILE=$(mktemp)
 LIVE_SLUG_FILE=$(mktemp)
 MISMATCH_FILE=$(mktemp)
-trap 'rm -f "$PER_REPO_FILE" "$MISSING_FILE" "$LIVE_SLUG_FILE" "$MISMATCH_FILE"' EXIT
+RED_FILE=$(mktemp)
+UNMIGRATED_FILE=$(mktemp)
+DECLARED_FILE=$(mktemp)
+trap 'rm -f "$PER_REPO_FILE" "$MISSING_FILE" "$LIVE_SLUG_FILE" "$MISMATCH_FILE" "$RED_FILE" "$UNMIGRATED_FILE" "$DECLARED_FILE"' EXIT
 
 while IFS=$'\t' read -r OWNER NAME SLUG; do
   FILE="${STATS_DIR}/${OWNER}__${NAME}.json"
@@ -73,6 +76,40 @@ while IFS=$'\t' read -r OWNER NAME SLUG; do
     continue
   fi
 
+  # The CONFIG slug counts as live from here on, red or green: a red producer must keep its seed
+  # row out too, or the seed would publish an old green number for a repo whose suite is red.
+  printf '%s\n' "$SLUG" >> "$LIVE_SLUG_FILE"
+
+  # The CONFIG slug is what live-wins matches on (see LIVE_SLUGS below). A producer whose emitted
+  # .repo differs from it (a repo renamed upstream, config not yet followed) is recorded as a pair —
+  # visible, never fatal. An absent .repo is not a mismatch (it falls back to the config slug).
+  # Recorded BEFORE the red gate, so a renamed red repo stays visible too (CodeRabbit on #420).
+  jq -c --arg slug "$SLUG" 'select(.repo != null and .repo != $slug) | {config: $slug, emitted: .repo}' \
+    "$FILE" >> "$MISMATCH_FILE"
+
+  # Red gate (AD-66 point 5 (a), design #4209 section 4): a producer whose own run was not fully
+  # green (`.red == true`) contributes NOTHING — not to total, byType, untyped_total, endpoints,
+  # declared or per_repo — and is named in red[] with a WARN. Visible, never a silent 0. Only the
+  # literal `true` is red; an absent field is the pre-contract shape and stays green (fail-soft).
+  if jq -e '.red == true' "$FILE" >/dev/null 2>&1; then
+    # red_detail is NOT printed: it can name a private repo's failing test, and the Actions log of
+    # this public repo is readable by anyone. The slug is printed, as the missing WARN already does.
+    echo "WARN: ${SLUG} — stats.json says red:true; contributing 0" >&2
+    printf '%s\n' "$SLUG" >> "$RED_FILE"
+    continue
+  fi
+
+  # Counting marker (AD-66 point 4, option (a), Lenin 2026-11-22 on #4209): a producer without
+  # `tests.counting: "passed"` is NAMED in unmigrated[] and still counted. No zeroing before the
+  # binding date — that rule is a later, separate change.
+  if ! jq -e '.tests.counting == "passed"' "$FILE" >/dev/null 2>&1; then
+    printf '%s\n' "$SLUG" >> "$UNMIGRATED_FILE"
+  fi
+
+  # Declared counts (executed-but-ungated or listed): summed per type BESIDE total, never into it.
+  # Numbers only: a string value ("4") would abort the sum below under set -e and stop the publish.
+  jq -c '.tests.declared // {} | if type == "object" then with_entries(select(.value | type == "number")) else {} end' "$FILE" >> "$DECLARED_FILE"
+
   # Normalize the per-repo contribution. byType/lenses/endpoints degrade gracefully if absent.
   jq -c --arg slug "$SLUG" '{
     repo: (.repo // $slug),
@@ -83,15 +120,12 @@ while IFS=$'\t' read -r OWNER NAME SLUG; do
     endpoints: (.endpoints // 0)
   }' "$FILE" >> "$PER_REPO_FILE"
 
-  # The CONFIG slug is what live-wins matches on (see LIVE_SLUGS below). A producer whose emitted
-  # .repo differs from it (a repo renamed upstream, config not yet followed) is recorded as a pair —
-  # visible, never fatal. An absent .repo is not a mismatch (it falls back to the config slug).
-  printf '%s\n' "$SLUG" >> "$LIVE_SLUG_FILE"
-  jq -c --arg slug "$SLUG" 'select(.repo != null and .repo != $slug) | {config: $slug, emitted: .repo}' \
-    "$FILE" >> "$MISMATCH_FILE"
 done < <(jq -r '.repos[] | select(.statsPath != null) | [.owner, .name, (.owner + "/" + .name)] | @tsv' "$CONFIG")
 
 MISSING_JSON=$(sort "$MISSING_FILE" | jq -R . | jq -s .)
+RED_JSON=$(sort "$RED_FILE" | jq -R . | jq -s -c .)
+UNMIGRATED_JSON=$(sort "$UNMIGRATED_FILE" | jq -R . | jq -s -c .)
+DECLARED_JSON=$(jq -s -c 'reduce .[] as $d ({}; reduce ($d | to_entries[]) as $e (.; .[$e.key] = ((.[$e.key] // 0) + $e.value)))' "$DECLARED_FILE")
 
 # Floor-seed contribution (backlog #244): seed repos NOT already covered by a live producer.
 # Live wins by slug → a repo that starts self-reporting drops out of the seed (no double-count).
@@ -143,6 +177,9 @@ OUT=$(jq -s -S \
   --argjson floor "$SEED_FLOOR" \
   --argjson afloor "$AUDITED_FLOOR" \
   --argjson mismatch "$SLUG_MISMATCH_JSON" \
+  --argjson red "$RED_JSON" \
+  --argjson unmigrated "$UNMIGRATED_JSON" \
+  --argjson declared "$DECLARED_JSON" \
   '. as $live
   | ($live + $seed) as $merged
   | {
@@ -163,6 +200,12 @@ OUT=$(jq -s -S \
     reporting: ($live | length),
     expected: $expected,
     missing: $missing,
+    # Red producers (excluded above, slug only) and producers without tests.counting "passed"
+    # (still counted, named only). Both are slug-bearing: withhold-private-repos.sh maps them.
+    red: $red,
+    unmigrated: $unmigrated,
+    # Display-only, never added to total (contract section 2).
+    declared: $declared,
     floor: $floor,
     repos: ($merged | length),
     unstamped: ([$merged[] | select(.audited_sha == null) | .repo] | sort),

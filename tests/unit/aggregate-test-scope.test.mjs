@@ -509,3 +509,101 @@ test("slug_mismatch WARN on stderr carries a count only — the pairs belong in 
   assert.ok(!stderr.includes("o/secret-new"), "the emitted slug must not reach the log");
   assert.ok(!stderr.includes("o/old"), "the config slug must not reach the log");
 });
+
+// --- AD-66 point 5 (a), design #4209 section 4: the collector reads red, declared, counting ---
+
+const GREEN = {
+  repo: "o/green",
+  audited_sha: "aaa1111",
+  red: false,
+  tests: { total: 10, counting: "passed", byType: { unit: 10 }, declared: { e2e: 4 } },
+  endpoints: 2,
+};
+const RED = {
+  repo: "o/red",
+  audited_sha: "bbb2222",
+  red: true,
+  red_detail: "1 failed: parser",
+  tests: { total: 50, counting: "passed", byType: { unit: 30, e2e: 20 }, declared: { e2e: 7 } },
+  endpoints: 9,
+};
+
+test("red producer contributes nothing and is named in red[] with a WARN", () => {
+  const { json, status, stderr } = runAggregator([
+    { owner: "o", name: "green", statsPath: "s.json", stats: GREEN },
+    { owner: "o", name: "red", statsPath: "s.json", stats: RED },
+  ]);
+  assert.equal(status, 0, "a red producer must never fail the publish");
+  assert.equal(json.total, 10, "red total is not summed");
+  assert.deepEqual(json.byType, { unit: 10 }, "red byType is not summed");
+  assert.equal(json.untyped_total, 0, "sum(byType) + untyped_total == total still holds");
+  assert.equal(json.endpoints, 2);
+  assert.deepEqual(json.declared, { e2e: 4 }, "red declared is not summed either");
+  assert.equal(json.reporting, 1, "reporting counts green producers only");
+  assert.deepEqual(json.red, ["o/red"]);
+  assert.deepEqual(json.missing, [], "red is its own class, not missing");
+  assert.ok(!json.per_repo.some((r) => r.repo === "o/red"), "no per_repo row for a red producer");
+  assert.match(stderr, /o\/red — stats\.json says red:true; contributing 0/);
+  assert.ok(!stderr.includes("1 failed: parser"), "red_detail must not reach the public log");
+});
+
+test("a red producer keeps its seed row out (no old green number for a red repo)", () => {
+  const { json } = runAggregator(
+    [{ owner: "o", name: "red", statsPath: "s.json", stats: RED }],
+    { floor: true, repos: [{ repo: "o/red", total: 48 }, { repo: "o/seedonly", total: 5 }] },
+  );
+  assert.equal(json.total, 5, "only the unrelated seed row counts");
+  assert.ok(!json.per_repo.some((r) => r.repo === "o/red"));
+  assert.deepEqual(json.red, ["o/red"]);
+});
+
+test("only the literal red:true excludes; absent or false stays green", () => {
+  const noField = { repo: "o/old", tests: { total: 3, byType: { unit: 3 } } };
+  const truthy = { repo: "o/str", red: "true", tests: { total: 2, byType: { unit: 2 } } };
+  const { json } = runAggregator([
+    { owner: "o", name: "old", statsPath: "s.json", stats: noField },
+    { owner: "o", name: "str", statsPath: "s.json", stats: truthy },
+  ]);
+  assert.equal(json.total, 5);
+  assert.deepEqual(json.red, []);
+});
+
+test("declared is summed per type beside total and never added to it", () => {
+  const other = {
+    repo: "o/other",
+    tests: { total: 6, counting: "passed", byType: { unit: 6 }, declared: { e2e: 1, unit: 5 } },
+  };
+  const { json } = runAggregator([
+    { owner: "o", name: "green", statsPath: "s.json", stats: GREEN },
+    { owner: "o", name: "other", statsPath: "s.json", stats: other },
+  ]);
+  assert.equal(json.total, 16, "declared (10 in all) stays out of total");
+  assert.deepEqual(json.declared, { e2e: 5, unit: 5 });
+});
+
+test("a producer without tests.counting 'passed' is named in unmigrated[] and still counted", () => {
+  const old = { repo: "o/old", tests: { total: 3, byType: { unit: 3 } } };
+  const odd = { repo: "o/odd", tests: { total: 2, counting: "listed", byType: { unit: 2 } } };
+  const { json } = runAggregator([
+    { owner: "o", name: "green", statsPath: "s.json", stats: GREEN },
+    { owner: "o", name: "old", statsPath: "s.json", stats: old },
+    { owner: "o", name: "odd", statsPath: "s.json", stats: odd },
+  ]);
+  assert.equal(json.total, 15, "unmigrated producers are not zeroed before the binding date");
+  assert.deepEqual(json.unmigrated, ["o/odd", "o/old"]);
+});
+
+test("a non-numeric declared value is dropped and never aborts the run", () => {
+  const odd = { repo: "o/odd", tests: { total: 2, byType: { unit: 2 }, declared: { e2e: "4", unit: 3 } } };
+  const { json, status } = runAggregator([{ owner: "o", name: "odd", statsPath: "s.json", stats: odd }]);
+  assert.equal(status, 0);
+  assert.deepEqual(json.declared, { unit: 3 });
+});
+
+test("a red producer whose emitted .repo differs from its config slug still lands in slug_mismatch[]", () => {
+  const { json } = runAggregator([
+    { owner: "o", name: "old", statsPath: "s.json", stats: { ...RED, repo: "o/new" } },
+  ]);
+  assert.deepEqual(json.red, ["o/old"]);
+  assert.deepEqual(json.slug_mismatch, [{ config: "o/old", emitted: "o/new" }]);
+});

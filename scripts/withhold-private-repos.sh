@@ -35,6 +35,8 @@
 # The same 3-way mapping is applied to missing[] AND unstamped[] (both are bare slug-string arrays;
 # unstamped[] = merged rows carrying audited_sha:null, the SHA-stamp coverage gap). Mapping it here
 # keeps the persistent (public) job summary privacy-safe: a private un-stamped repo → "privates Repo".
+# red[] and unmigrated[] (2026-12-04, AD-66 point 5 (a)) are bare slug arrays too and get the same
+# mapping: both reach the served estate-test-scope.json and public/stats.json.
 # slug_mismatch[] ({config, emitted} pairs — a live producer whose emitted .repo differs from its
 # config slug, 2026-10-29) gets the same mapping on BOTH sides: a private repo renamed upstream must
 # not surface either name raw.
@@ -87,5 +89,7 @@ jq -S \
   .per_repo = ((.per_repo // []) | map(disclose_repo))
   | .missing = ((.missing // []) | map(disclose_missing))
   | .unstamped = ((.unstamped // []) | map(disclose_missing))
+  | .red = ((.red // []) | map(disclose_missing))
+  | .unmigrated = ((.unmigrated // []) | map(disclose_missing))
   | .slug_mismatch = ((.slug_mismatch // []) | map({config: (.config | disclose_missing), emitted: (.emitted | disclose_missing)}))
 '

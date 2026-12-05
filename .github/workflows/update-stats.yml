@@ -242,7 +242,10 @@ jobs:
           # Schluessel zwar durch (es setzt nur per_repo/missing/unstamped), diese Zeile tut das NICHT.
           # Es ist eine reine Zahl ohne Slug — TC-CNT-083s Annahme (per_repo[].repo + missing[] sind
           # die einzigen slug-tragenden Felder) bleibt damit unberuehrt.
-          TEST_SCOPE_SUBSET=$(echo "$TEST_SCOPE" | jq '{total, byType, untyped_total, reporting, expected, missing, repos, floor, audited_floor}')
+          # declared, red and unmigrated (2026-12-04, AD-66 point 5 (a)): declared is numbers only;
+          # red[] and unmigrated[] carry slugs and are mapped by withhold-private-repos.sh, so
+          # TC-CNT-083 scans them too (four slug-bearing fields since then).
+          TEST_SCOPE_SUBSET=$(echo "$TEST_SCOPE" | jq '{total, byType, untyped_total, declared, reporting, expected, missing, red, unmigrated, repos, floor, audited_floor}')
           # `unstamped` is a TRANSIENT pipeline field (drives the stderr WARN + the job summary,
           # which read the in-memory $TEST_SCOPE) — it is deliberately NOT persisted to the served
           # artifact. Stripping it keeps the served schema unchanged AND keeps per_repo[].repo +
