@@ -1,25 +1,50 @@
 {
-  "days": 257,
-  "commits": 14545,
-  "tests": 7953,
+  "days": 258,
+  "commits": 14620,
+  "tests": 7969,
   "endpoints": 96,
-  "linesOfCode": 1714716,
+  "linesOfCode": 1721108,
   "repos": 52,
   "testScope": {
-    "total": 7953,
+    "total": 7969,
     "byType": {
       "e2e": 1258,
       "integration": 1560,
       "smoke": 1,
-      "unit": 4975
+      "unit": 4991
     },
     "untyped_total": 159,
+    "declared": {
+      "e2e": 10,
+      "unit": 29
+    },
     "reporting": 18,
     "expected": 18,
     "missing": [],
+    "red": [],
+    "unmigrated": [
+      "privates Repo",
+      "ClearPath",
+      "neckarshore-mmps/md-viewer",
+      "Snakeoil-Check",
+      "TrustScope",
+      "AI Phrase Check",
+      "Mailbox Autopilot",
+      "Obsidian Vault Autopilot",
+      "privates Repo",
+      "neckarshore-websites/goldoni-website",
+      "neckarshore-websites/grafowerk-website",
+      "neckarshore-websites/neckarshore-website",
+      "neckarshore-websites/oakwoodgolfclub-website",
+      "neckarshore-websites/rauhut-website",
+      "privates Repo",
+      "Omnopsis",
+      "Omnopsis",
+      "Omnopsis"
+    ],
     "repos": 20,
     "floor": true,
     "audited_floor": null
   },
-  "updatedAt": "2026-12-04T05:00:16Z"
+  "updatedAt": "2026-12-05T12:51:22Z"
 }

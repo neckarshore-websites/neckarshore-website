@@ -3,7 +3,11 @@
     "e2e": 1258,
     "integration": 1560,
     "smoke": 1,
-    "unit": 4975
+    "unit": 4991
+  },
+  "declared": {
+    "e2e": 10,
+    "unit": 29
   },
   "endpoints": 96,
   "expected": 18,
@@ -57,15 +61,15 @@
       "total": 241
     },
     {
-      "audited_sha": "f76289e302de3d7cd7b632c05ee83ae70780dab1",
+      "audited_sha": "095a9449c4dfd79950a94d54156fefbcb2925511",
       "byType": {
         "e2e": 75,
-        "unit": 274
+        "unit": 279
       },
       "endpoints": 0,
       "lenses": {},
       "repo": "TrustScope",
-      "total": 349
+      "total": 354
     },
     {
       "audited_sha": "4415ca4023b28edc3216b3b8205fe9431969378b",
@@ -110,7 +114,7 @@
       "total": 214
     },
     {
-      "audited_sha": "7ab0dd87bdbda1e7254b20a5755ff75c6cd9fd90",
+      "audited_sha": "2511f3fdb73747a1289e100240be21ad434eadc4",
       "byType": {
         "e2e": 33,
         "unit": 158
@@ -132,15 +136,15 @@
       "total": 9
     },
     {
-      "audited_sha": "06d732c73ffedac0927bd73026d2e363df836748",
+      "audited_sha": "987a1b2b7d6e094614628c7e38040bc8b2b324dd",
       "byType": {
         "e2e": 613,
-        "unit": 443
+        "unit": 454
       },
       "endpoints": 0,
       "lenses": {},
       "repo": "neckarshore-websites/neckarshore-website",
-      "total": 1056
+      "total": 1067
     },
     {
       "audited_sha": "c45062a51b2af04405fd9f580f110ae065ccbbfb",
@@ -232,9 +236,30 @@
       "total": 109
     }
   ],
+  "red": [],
   "reporting": 18,
   "repos": 20,
-  "total": 7953,
+  "total": 7969,
+  "unmigrated": [
+    "privates Repo",
+    "ClearPath",
+    "neckarshore-mmps/md-viewer",
+    "Snakeoil-Check",
+    "TrustScope",
+    "AI Phrase Check",
+    "Mailbox Autopilot",
+    "Obsidian Vault Autopilot",
+    "privates Repo",
+    "neckarshore-websites/goldoni-website",
+    "neckarshore-websites/grafowerk-website",
+    "neckarshore-websites/neckarshore-website",
+    "neckarshore-websites/oakwoodgolfclub-website",
+    "neckarshore-websites/rauhut-website",
+    "privates Repo",
+    "Omnopsis",
+    "Omnopsis",
+    "Omnopsis"
+  ],
   "untyped_total": 159,
-  "updatedAt": "2026-12-04T05:00:16Z"
+  "updatedAt": "2026-12-05T12:51:22Z"
 }
