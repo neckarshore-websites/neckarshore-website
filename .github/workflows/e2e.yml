@@ -55,8 +55,23 @@ jobs:
         # in 26 of 524 runs across the websites, 2026-10-23 to 2026-11-06.
         run: npx playwright install chromium
 
+      # The gated run also writes Playwright's JSON report, which the emit-stats job counts
+      # (test-stats-action v2, family playwright-json: expected + flaky, red from the report
+      # itself). A CLI --reporter REPLACES the config's reporters, so html stays in the list
+      # (the upload step below needs it) and list keeps a readable log.
       - name: Run E2E tests (excludes @external)
-        run: npm run test:e2e:ci
+        env:
+          PLAYWRIGHT_JSON_OUTPUT_FILE: playwright-results.json
+        run: npm run test:e2e:ci -- --reporter=list,json,html
+
+      - name: Upload Playwright JSON report (for emit-stats)
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-json
+          path: playwright-results.json
+          if-no-files-found: error
+          retention-days: 14
 
       - name: Upload Playwright report
         if: always()
@@ -116,12 +131,39 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      # Enumerate the GATED e2e selection for its count. `--list` collects only (no server,
-      # no browser) and prints the authoritative "Total: N tests in M files". The e2e
-      # EXECUTION verdict comes from needs.e2e.result above; `--grep-invert @external` is
-      # exactly what test:e2e:ci gates, so the number reflects what CI actually enforces.
-      - name: Capture e2e reporter (playwright --list)
-        run: npx playwright test --grep-invert @external --list > /tmp/e2e-list.out 2>&1 || true
+      # The e2e count comes from the gated run's own JSON report (test-stats-action v2,
+      # planning #4209, AD-66 point 5): tests that passed (expected + flaky), not the tests
+      # that exist. Until 2026-12-06 this step ran `playwright test --list`, which counts
+      # declared tests and cannot see a red run; v2 accepts that family in `declared:` only.
+      #
+      # A red run must still emit (the contract below). The listing needed no browser, so a
+      # job that died before Playwright started still published red:true; the JSON report
+      # does not exist in that case. The next step therefore stands in for it, on red runs
+      # only: zero passes and one entry in errors[], which the playwright-json family turns
+      # into red:true. A green e2e job without a report is a fault and stops the emit.
+      - name: Download the e2e JSON report
+        id: e2e-report
+        continue-on-error: true
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: playwright-json
+          path: /tmp/e2e
+
+      - name: Stand in for a missing e2e report (red runs only)
+        if: steps.e2e-report.outcome != 'success'
+        env:
+          E2E_RESULT: ${{ needs.e2e.result }}
+        run: |
+          set -euo pipefail
+          if [ "$E2E_RESULT" = "success" ]; then
+            echo "::error::the e2e job is green but left no JSON report; refusing to emit"
+            exit 1
+          fi
+          mkdir -p /tmp/e2e
+          jq -n --arg r "$E2E_RESULT" '{stats: {expected: 0, skipped: 0, unexpected: 0, flaky: 0},
+            errors: [{message: ("the e2e job (" + $r + ") left no JSON report")}]}' \
+            > /tmp/e2e/playwright-results.json
+          echo "::warning::no e2e report; emitting red:true with 0 e2e passes"
 
       # The four unit runners that unit.yml gates inside its single required check
       # "Node unit tests (tests/unit)". They are re-EXECUTED here purely to capture each
@@ -159,14 +201,14 @@ jobs:
       #      silent zero on a green run.
       # In both the action exits 1 and this job emits nothing.
       - name: Emit stats.json
-        uses: neckarshore-ai/test-stats-action@74941a399017cca33888fa4d426b999b623d9818
+        uses: neckarshore-ai/test-stats-action@186e9d8bfda8383890a7b553f1412f88fb5b6d7e # v2.0.0
         with:
           repo: ${{ github.repository }}
           out: stats.json
           sha: ${{ github.sha }}
           test_result: ${{ needs.e2e.result }}
           runners: |
-            e2e:playwright:/tmp/e2e-list.out
+            e2e:playwright-json:/tmp/e2e/playwright-results.json
             unit:node-test:/tmp/unit.out
             unit:node-test:/tmp/lh-unit.out
             unit:tsx:/tmp/audit-gate.out
@@ -198,6 +240,7 @@ jobs:
             and (.tests.declared | keys == ["unit"])
             and (.tests.declared.unit | type == "number")
             and (.red | type == "boolean")
+            and (.tests.counting == "passed")
           ' stats.json > /dev/null \
             || { echo "::error::stats.json failed contract validation"; cat stats.json; exit 1; }
           echo "stats.json is contract-valid:"; cat stats.json
