@@ -39,7 +39,7 @@
     { "owner": "neckarshore-skills", "name": "tools-claude-plugins", "private": true },
     { "owner": "neckarshore-skills", "name": "wunderwolkenbilder", "private": true },
     { "owner": "neckarshore-websites", "name": "goldoni-website", "private": false, "statsPath": "stats.json", "statsRef": "stats-data" },
-    { "owner": "neckarshore-websites", "name": "grafowerk-website", "private": false, "statsPath": "stats.json" },
+    { "owner": "neckarshore-websites", "name": "grafowerk-website", "private": false, "statsPath": "stats.json", "statsRef": "stats-data" },
     { "owner": "neckarshore-websites", "name": "kaze-website", "private": true },
     { "owner": "neckarshore-websites", "name": "musclecat-website", "private": true },
     { "owner": "neckarshore-websites", "name": "neckarshore-website", "private": false, "statsPath": "stats.json", "statsRef": "stats-data" },
