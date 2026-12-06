@@ -135,12 +135,35 @@ jobs:
       # planning #4209, AD-66 point 5): tests that passed (expected + flaky), not the tests
       # that exist. Until 2026-12-06 this step ran `playwright test --list`, which counts
       # declared tests and cannot see a red run; v2 accepts that family in `declared:` only.
-      # A missing artifact fails this step, so a crashed e2e job emits nothing.
+      #
+      # A red run must still emit (the contract below). The listing needed no browser, so a
+      # job that died before Playwright started still published red:true; the JSON report
+      # does not exist in that case. The next step therefore stands in for it, on red runs
+      # only: zero passes and one entry in errors[], which the playwright-json family turns
+      # into red:true. A green e2e job without a report is a fault and stops the emit.
       - name: Download the e2e JSON report
+        id: e2e-report
+        continue-on-error: true
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: playwright-json
           path: /tmp/e2e
+
+      - name: Stand in for a missing e2e report (red runs only)
+        if: steps.e2e-report.outcome != 'success'
+        env:
+          E2E_RESULT: ${{ needs.e2e.result }}
+        run: |
+          set -euo pipefail
+          if [ "$E2E_RESULT" = "success" ]; then
+            echo "::error::the e2e job is green but left no JSON report; refusing to emit"
+            exit 1
+          fi
+          mkdir -p /tmp/e2e
+          jq -n --arg r "$E2E_RESULT" '{stats: {expected: 0, skipped: 0, unexpected: 0, flaky: 0},
+            errors: [{message: ("the e2e job (" + $r + ") left no JSON report")}]}' \
+            > /tmp/e2e/playwright-results.json
+          echo "::warning::no e2e report; emitting red:true with 0 e2e passes"
 
       # The four unit runners that unit.yml gates inside its single required check
       # "Node unit tests (tests/unit)". They are re-EXECUTED here purely to capture each
