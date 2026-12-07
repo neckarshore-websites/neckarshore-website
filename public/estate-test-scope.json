@@ -1,9 +1,9 @@
 {
   "byType": {
-    "e2e": 1258,
+    "e2e": 1257,
     "integration": 1560,
     "smoke": 1,
-    "unit": 4991
+    "unit": 4996
   },
   "declared": {
     "e2e": 10,
@@ -61,7 +61,7 @@
       "total": 241
     },
     {
-      "audited_sha": "095a9449c4dfd79950a94d54156fefbcb2925511",
+      "audited_sha": "963add81ef8df48a1a49c35246ee0d67c00f2f4a",
       "byType": {
         "e2e": 75,
         "unit": 279
@@ -114,7 +114,7 @@
       "total": 214
     },
     {
-      "audited_sha": "f2d890d2b0c54809c9bb3904baaa28de733e23c4",
+      "audited_sha": "68513e98baa77b5efeb5df205f92dc81574b551d",
       "byType": {
         "e2e": 33,
         "unit": 158
@@ -125,29 +125,29 @@
       "total": 191
     },
     {
-      "audited_sha": "b8c4907c7293eac1330b68194eabeaa0e386482d",
+      "audited_sha": "f3956b56333d648aaf6a1f96197964e7bf2a0778",
       "byType": {
         "e2e": 3,
-        "unit": 6
+        "unit": 11
       },
       "endpoints": 0,
       "lenses": {},
       "repo": "neckarshore-websites/grafowerk-website",
-      "total": 9
+      "total": 14
     },
     {
-      "audited_sha": "146a145cf64ff490e50a1ad517d3e5659ec8845a",
+      "audited_sha": "614060e7da7547228158a0ce5632e63fdff780a4",
       "byType": {
-        "e2e": 613,
+        "e2e": 612,
         "unit": 454
       },
       "endpoints": 0,
       "lenses": {},
       "repo": "neckarshore-websites/neckarshore-website",
-      "total": 1067
+      "total": 1066
     },
     {
-      "audited_sha": "c45062a51b2af04405fd9f580f110ae065ccbbfb",
+      "audited_sha": "48c0e9136ae2dbe207eeddfa2e5c4a49c691de12",
       "byType": {
         "e2e": 57,
         "unit": 129
@@ -158,7 +158,7 @@
       "total": 186
     },
     {
-      "audited_sha": "8fae8ac1433c8beec835da77468390fac87de661",
+      "audited_sha": "111ab3be0b9292fde6b8b62c53f5b6948bc85044",
       "byType": {
         "e2e": 79,
         "unit": 85
@@ -239,27 +239,21 @@
   "red": [],
   "reporting": 18,
   "repos": 20,
-  "total": 7969,
+  "total": 7973,
   "unmigrated": [
     "privates Repo",
     "ClearPath",
     "neckarshore-mmps/md-viewer",
     "Snakeoil-Check",
-    "TrustScope",
     "AI Phrase Check",
     "Mailbox Autopilot",
     "Obsidian Vault Autopilot",
     "privates Repo",
-    "neckarshore-websites/goldoni-website",
-    "neckarshore-websites/grafowerk-website",
-    "neckarshore-websites/neckarshore-website",
-    "neckarshore-websites/oakwoodgolfclub-website",
-    "neckarshore-websites/rauhut-website",
     "privates Repo",
     "Omnopsis",
     "Omnopsis",
     "Omnopsis"
   ],
   "untyped_total": 159,
-  "updatedAt": "2026-12-06T12:54:07Z"
+  "updatedAt": "2026-12-07T14:31:08Z"
 }
