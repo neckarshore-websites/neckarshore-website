@@ -3,7 +3,7 @@
     "e2e": 1257,
     "integration": 1560,
     "smoke": 1,
-    "unit": 4996
+    "unit": 5043
   },
   "declared": {
     "e2e": 10,
@@ -93,14 +93,14 @@
       "total": 2016
     },
     {
-      "audited_sha": "c0c48a8d282e6992a64af401aa224459b88974f6",
+      "audited_sha": "29125100fd440b7803496f8841fb2cb225ba4036",
       "byType": {
-        "unit": 529
+        "unit": 576
       },
       "endpoints": 0,
       "lenses": {},
       "repo": "Obsidian Vault Autopilot",
-      "total": 529
+      "total": 576
     },
     {
       "audited_sha": null,
@@ -114,7 +114,7 @@
       "total": 214
     },
     {
-      "audited_sha": "8f6397273fdb3465e7d6bfd79fbd62fe0f76acd7",
+      "audited_sha": "e2ff1e8aa758575c78aba01c141e0166695a91b8",
       "byType": {
         "e2e": 33,
         "unit": 158
@@ -136,7 +136,7 @@
       "total": 14
     },
     {
-      "audited_sha": "f8f239a520000515f00661e37f18fbb75ba0a4a2",
+      "audited_sha": "8fb88a8fd4b68c76385f4ec9ff5215078c8f3356",
       "byType": {
         "e2e": 612,
         "unit": 454
@@ -239,7 +239,7 @@
   "red": [],
   "reporting": 18,
   "repos": 20,
-  "total": 7973,
+  "total": 8020,
   "unmigrated": [
     "privates Repo",
     "ClearPath",
@@ -255,5 +255,5 @@
     "Omnopsis"
   ],
   "untyped_total": 159,
-  "updatedAt": "2026-12-09T17:34:19Z"
+  "updatedAt": "2026-12-10T19:06:34Z"
 }
