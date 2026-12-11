@@ -58,8 +58,8 @@
     "@types/sanitize-html": "2.16.2",
     "axe-core": "4.14.1",
     "eslint": "10.16.0",
-    "eslint-config-next": "16.4.6",
-    "lighthouse": "13.6.0",
+    "eslint-config-next": "16.5.0",
+    "lighthouse": "13.7.0",
     "tailwindcss": "4.3.5",
     "tsx": "4.23.15",
     "typescript": "5.9.3"
