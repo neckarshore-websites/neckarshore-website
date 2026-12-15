@@ -184,8 +184,8 @@ export default function Datenschutz() {
               Eintrag dieses Tages automatisch gelöscht.
             </p>
             <p className="mt-2">
-              Das eigene System setzt <strong>keine Cookies</strong> und greift nicht auf Ihr
-              Endgerät zu.
+              Das eigene System setzt <strong>keine Cookies</strong> und greift auf neckarshore.ai
+              nicht auf Ihr Endgerät zu.
             </p>
             <p className="mt-2">
               <strong>Rechtsgrundlage:</strong> Art. 6 Abs. 1 lit. f DSGVO (berechtigtes Interesse an
@@ -216,8 +216,8 @@ export default function Datenschutz() {
               denen wir sehen, über welchen unserer Links Sie kamen; alles andere entfernt das Skript,
               bevor es sendet. Aus Ihrer Verbindung (IP-Adresse und Browserkennung) bildet der Server
               eine Kennung, die jeden Tag wechselt; die IP-Adresse selbst speichert er nicht.
-              Gespeichert werden Browser, Betriebssystem, Geräteart, Land, Region und Stadt. Es werden
-              keine Cookies gesetzt und nichts auf Ihrem Gerät gespeichert. Das Skript prüft lediglich
+              Gespeichert werden Browser, Betriebssystem, Geräteart, Land, Region und Stadt. Es werden auf
+              neckarshore.ai keine Cookies gesetzt und nichts auf Ihrem Gerät gespeichert. Das Skript prüft lediglich
               im Speicher Ihres Browsers, ob Sie die Zählung dort abgeschaltet haben (Eintrag
               „umami.disabled“); diese Abfrage dient allein Ihrem Widerspruch und beruht auf § 25
               Abs. 2 Nr. 2 TDDDG. Sendet Ihr Browser „Do Not Track“ oder „Global Privacy Control“,
@@ -374,7 +374,7 @@ export default function Datenschutz() {
               9. Speicherung im Browser
             </h2>
             <p className="mt-3">
-              Diese Website setzt <strong>keine Cookies</strong> (weder technisch
+              neckarshore.ai setzt <strong>keine Cookies</strong> (weder technisch
               notwendige noch Tracking- oder Marketing-Cookies). Es erscheint kein
               Cookie-Banner, weil kein Zugriff auf Ihr Endgerät erfolgt, der einer
               Einwilligung nach § 25 TDDDG bedürfte.
@@ -399,8 +399,30 @@ export default function Datenschutz() {
             </p>
           </section>
 
+          <section id="md-viewer">
+            {/* Wording: Dr. Sommer, planning #3965 (2026-11-18). md.neckarshore.ai links
+                its footer here (md-viewer #61). Condition 2 of that verdict: if md ever
+                loads an outside resource or sends anything, this section is rewritten in
+                the same pull request. */}
+            <h2 className="font-heading text-xl font-semibold text-primary dark:text-text-primary">
+              10. md.neckarshore.ai (Markdown-Betrachter)
+            </h2>
+            <p className="mt-3">
+              Diese Datenschutzerklärung gilt auch für unseren Markdown-Betrachter unter
+              md.neckarshore.ai. Er wird wie diese Website bei Vercel gehostet; was Vercel dabei
+              verarbeitet, steht oben unter „Hosting“. Die Dateien, die Sie dort öffnen oder
+              einfügen, werden ausschließlich in Ihrem Browser angezeigt und nicht an uns oder
+              Dritte übertragen. Der Betrachter setzt keine Cookies und nutzt keine Webanalyse; die
+              Webanalyse aus Abschnitt 4 läuft nur auf neckarshore.ai. Ihre Wahl von Darstellung und
+              Ansicht speichert er im lokalen Speicher Ihres Browsers (<code>mdv-theme</code>,{" "}
+              <code>mdv-mode</code>), damit sie beim nächsten Besuch erhalten bleibt; das ist für die
+              von Ihnen gewünschte Funktion erforderlich (§ 25 Abs. 2 Nr. 2 TDDDG). Sie können die
+              Einträge jederzeit über die Einstellungen Ihres Browsers löschen.
+            </p>
+          </section>
+
           <section>
-            <h2 className="font-heading text-xl font-semibold text-primary dark:text-text-primary">10. Ihre Rechte</h2>
+            <h2 className="font-heading text-xl font-semibold text-primary dark:text-text-primary">11. Ihre Rechte</h2>
             <p className="mt-3">
               Sie haben folgende Rechte bezüglich Ihrer personenbezogenen Daten:
             </p>
@@ -435,7 +457,7 @@ export default function Datenschutz() {
           </section>
 
           <section>
-            <h2 className="font-heading text-xl font-semibold text-primary dark:text-text-primary">11. Beschwerderecht</h2>
+            <h2 className="font-heading text-xl font-semibold text-primary dark:text-text-primary">12. Beschwerderecht</h2>
             <p className="mt-3">
               Sie haben das Recht, sich bei einer Datenschutz-Aufsichtsbehörde zu beschweren:
             </p>
@@ -460,7 +482,7 @@ export default function Datenschutz() {
           </section>
 
           <section>
-            <h2 className="font-heading text-xl font-semibold text-primary dark:text-text-primary">12. Änderungen</h2>
+            <h2 className="font-heading text-xl font-semibold text-primary dark:text-text-primary">13. Änderungen</h2>
             <p className="mt-3">
               Wir behalten uns vor, diese Datenschutzerklärung bei Bedarf anzupassen, insbesondere bei
               Änderungen der Datenverarbeitung oder neuen gesetzlichen Vorgaben. Es gilt die jeweils auf der
