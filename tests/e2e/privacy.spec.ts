@@ -152,3 +152,34 @@ test("TC-PRIV-008: /datenschutz names Turnstile's storage entry, section 25 TDDD
     expect(text, `must say: ${phrase}`).toContain(phrase);
   }
 });
+
+// ---------------------------------------------------------------------------
+// /datenschutz section 10 — md.neckarshore.ai (Markdown viewer)
+// ---------------------------------------------------------------------------
+// md.neckarshore.ai links its footer to this page (md-viewer #61). Without its own
+// section an md visitor would read about analytics that do not run on md, and the
+// "no storage access" sentences would read as if they applied to md, which writes
+// mdv-theme and mdv-mode to localStorage. Wording: Dr. Sommer, planning #3965
+// (2026-11-18). The md footer links to the #md-viewer anchor, so the id is guarded too.
+// WHAT THIS CANNOT DO: tell whether md still behaves as described.
+
+const MD_SECTION_MUST = [
+  "Diese Datenschutzerklärung gilt auch für unseren Markdown-Betrachter unter md.neckarshore.ai.",
+  "werden ausschließlich in Ihrem Browser angezeigt und nicht an uns oder Dritte übertragen.",
+  "die Webanalyse aus Abschnitt 4 läuft nur auf neckarshore.ai.",
+  "(mdv-theme, mdv-mode)",
+  "(§ 25 Abs. 2 Nr. 2 TDDDG)",
+  "Das eigene System setzt keine Cookies und greift auf neckarshore.ai nicht auf Ihr Endgerät zu.",
+  "neckarshore.ai setzt keine Cookies",
+];
+
+test("TC-PRIV-009: /datenschutz has the md.neckarshore.ai section and scopes the no-storage sentences to neckarshore.ai", async ({
+  page,
+}) => {
+  await page.goto("/datenschutz");
+  await expect(page.locator("#md-viewer")).toBeVisible();
+  const text = (await page.locator("main").innerText()).replace(/\s+/g, " ");
+  for (const phrase of MD_SECTION_MUST) {
+    expect(text, `must say: ${phrase}`).toContain(phrase);
+  }
+});
