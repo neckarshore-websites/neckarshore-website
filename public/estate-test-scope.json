@@ -3,7 +3,7 @@
     "e2e": 1263,
     "integration": 1560,
     "smoke": 1,
-    "unit": 5054
+    "unit": 5055
   },
   "declared": {
     "e2e": 10,
@@ -114,15 +114,15 @@
       "total": 214
     },
     {
-      "audited_sha": "fb8318756f8c7a403cbd3e1fd5c4db4adab5722e",
+      "audited_sha": "cdd17aead5ef7f5965f420d456eb7e59bdb1651f",
       "byType": {
         "e2e": 39,
-        "unit": 158
+        "unit": 159
       },
       "endpoints": 0,
       "lenses": {},
       "repo": "neckarshore-websites/goldoni-website",
-      "total": 197
+      "total": 198
     },
     {
       "audited_sha": "f3956b56333d648aaf6a1f96197964e7bf2a0778",
@@ -136,7 +136,7 @@
       "total": 14
     },
     {
-      "audited_sha": "791614607a67509a70e74b8f908e3badd155a4f8",
+      "audited_sha": "b2d80fe2606bd5ea8e5d60eca21d871fdecad33e",
       "byType": {
         "e2e": 612,
         "unit": 454
@@ -239,7 +239,7 @@
   "red": [],
   "reporting": 18,
   "repos": 20,
-  "total": 8037,
+  "total": 8038,
   "unmigrated": [
     "privates Repo",
     "ClearPath",
@@ -255,5 +255,5 @@
     "Omnopsis"
   ],
   "untyped_total": 159,
-  "updatedAt": "2026-12-14T20:16:36Z"
+  "updatedAt": "2026-12-16T00:00:53Z"
 }
