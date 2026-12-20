@@ -1,9 +1,9 @@
 {
   "byType": {
     "e2e": 1264,
-    "integration": 2333,
+    "integration": 2359,
     "smoke": 1,
-    "unit": 5057
+    "unit": 5074
   },
   "declared": {
     "e2e": 10,
@@ -17,14 +17,14 @@
     {
       "audited_sha": null,
       "byType": {
-        "integration": 2232,
-        "unit": 57
+        "integration": 2258,
+        "unit": 69
       },
       "endpoints": 0,
       "lenses": {},
       "private": true,
       "repo": "privates Repo",
-      "total": 2289
+      "total": 2327
     },
     {
       "audited_sha": "7360478fabf1750584acff9ea9756d5ed00f6523",
@@ -61,15 +61,15 @@
       "total": 241
     },
     {
-      "audited_sha": "378d04f04b0fd1710283c5125dcd911290d4911a",
+      "audited_sha": "26d05213623a6a19b2c7202820a14a84b498ca7a",
       "byType": {
         "e2e": 75,
-        "unit": 287
+        "unit": 292
       },
       "endpoints": 0,
       "lenses": {},
       "repo": "TrustScope",
-      "total": 362
+      "total": 367
     },
     {
       "audited_sha": "4415ca4023b28edc3216b3b8205fe9431969378b",
@@ -114,7 +114,7 @@
       "total": 214
     },
     {
-      "audited_sha": "aba83f4f8754abbca25771e6e1ade9cb3c509713",
+      "audited_sha": "c4959afc621a8677f61ff2e9b7e5b6928d3557ce",
       "byType": {
         "e2e": 39,
         "unit": 159
@@ -125,7 +125,7 @@
       "total": 198
     },
     {
-      "audited_sha": "f3956b56333d648aaf6a1f96197964e7bf2a0778",
+      "audited_sha": "b7d01af3ced990989dd2247d5f30fc3a0a50b681",
       "byType": {
         "e2e": 3,
         "unit": 11
@@ -136,7 +136,7 @@
       "total": 14
     },
     {
-      "audited_sha": "642b3074c5cab6f35b009b89f12f0fd152139536",
+      "audited_sha": "4d661042d01eb4ad64ab3a6210d58617fc093d78",
       "byType": {
         "e2e": 613,
         "unit": 454
@@ -239,7 +239,7 @@
   "red": [],
   "reporting": 18,
   "repos": 20,
-  "total": 8814,
+  "total": 8857,
   "unmigrated": [
     "privates Repo",
     "ClearPath",
@@ -255,5 +255,5 @@
     "Omnopsis"
   ],
   "untyped_total": 159,
-  "updatedAt": "2026-12-19T09:49:22Z"
+  "updatedAt": "2026-12-20T09:54:05Z"
 }
