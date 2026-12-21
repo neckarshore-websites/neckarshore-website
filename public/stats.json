@@ -1,17 +1,17 @@
 {
-  "days": 273,
-  "commits": 15152,
-  "tests": 8857,
+  "days": 274,
+  "commits": 15193,
+  "tests": 8926,
   "endpoints": 96,
-  "linesOfCode": 1818311,
+  "linesOfCode": 1821304,
   "repos": 52,
   "testScope": {
-    "total": 8857,
+    "total": 8926,
     "byType": {
       "e2e": 1264,
-      "integration": 2359,
+      "integration": 2389,
       "smoke": 1,
-      "unit": 5074
+      "unit": 5113
     },
     "untyped_total": 159,
     "declared": {
@@ -29,7 +29,6 @@
       "Snakeoil-Check",
       "AI Phrase Check",
       "Mailbox Autopilot",
-      "Obsidian Vault Autopilot",
       "privates Repo",
       "privates Repo",
       "Omnopsis",
@@ -40,5 +39,5 @@
     "floor": true,
     "audited_floor": null
   },
-  "updatedAt": "2026-12-20T09:54:05Z"
+  "updatedAt": "2026-12-21T11:26:00Z"
 }

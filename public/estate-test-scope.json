@@ -1,9 +1,9 @@
 {
   "byType": {
     "e2e": 1264,
-    "integration": 2359,
+    "integration": 2389,
     "smoke": 1,
-    "unit": 5074
+    "unit": 5113
   },
   "declared": {
     "e2e": 10,
@@ -17,14 +17,14 @@
     {
       "audited_sha": null,
       "byType": {
-        "integration": 2258,
+        "integration": 2288,
         "unit": 69
       },
       "endpoints": 0,
       "lenses": {},
       "private": true,
       "repo": "privates Repo",
-      "total": 2327
+      "total": 2357
     },
     {
       "audited_sha": "7360478fabf1750584acff9ea9756d5ed00f6523",
@@ -93,14 +93,14 @@
       "total": 2016
     },
     {
-      "audited_sha": "65959d441935026b45a6a0d32bc02b90c6ee1d47",
+      "audited_sha": "17df047ac1ae2bab741a795e3763f62a7ad89eab",
       "byType": {
-        "unit": 579
+        "unit": 618
       },
       "endpoints": 0,
       "lenses": {},
       "repo": "Obsidian Vault Autopilot",
-      "total": 579
+      "total": 618
     },
     {
       "audited_sha": null,
@@ -136,7 +136,7 @@
       "total": 14
     },
     {
-      "audited_sha": "4d661042d01eb4ad64ab3a6210d58617fc093d78",
+      "audited_sha": "32bc7dd6c987951b6790cb7cbd5d026771864221",
       "byType": {
         "e2e": 613,
         "unit": 454
@@ -239,7 +239,7 @@
   "red": [],
   "reporting": 18,
   "repos": 20,
-  "total": 8857,
+  "total": 8926,
   "unmigrated": [
     "privates Repo",
     "ClearPath",
@@ -247,7 +247,6 @@
     "Snakeoil-Check",
     "AI Phrase Check",
     "Mailbox Autopilot",
-    "Obsidian Vault Autopilot",
     "privates Repo",
     "privates Repo",
     "Omnopsis",
@@ -255,5 +254,5 @@
     "Omnopsis"
   ],
   "untyped_total": 159,
-  "updatedAt": "2026-12-20T09:54:05Z"
+  "updatedAt": "2026-12-21T11:26:00Z"
 }

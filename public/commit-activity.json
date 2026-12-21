@@ -1,7 +1,7 @@
 {
-  "updatedAt": "2026-12-20T09:52:29Z",
+  "updatedAt": "2026-12-21T11:24:27Z",
   "startDate": "2026-03-22",
-  "seriesTotal": 13784,
+  "seriesTotal": 13825,
   "weeks": [
     {
       "week": "2026-03-21",
@@ -293,7 +293,7 @@
     },
     {
       "week": "2026-12-20",
-      "total": 3
+      "total": 44
     }
   ],
   "months": [
@@ -335,21 +335,21 @@
     },
     {
       "month": "2026-12",
-      "total": 511
+      "total": 552
     }
   ],
   "areas": [
     {
       "area": "Infrastruktur",
-      "total": 7196
+      "total": 7226
     },
     {
       "area": "Websites",
-      "total": 2126
+      "total": 2130
     },
     {
       "area": "MMPs",
-      "total": 1946
+      "total": 1950
     },
     {
       "area": "Omnopsis",
@@ -357,7 +357,7 @@
     },
     {
       "area": "Skills",
-      "total": 649
+      "total": 652
     },
     {
       "area": "Agenten",
