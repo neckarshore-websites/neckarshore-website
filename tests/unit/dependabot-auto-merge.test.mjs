@@ -21,8 +21,13 @@ function arms(ecosystem, update, dependency) {
     "dependency-type": dependency,
   };
   // `a || (b && c)` is all the condition uses; anything else fails here instead of passing.
-  return conditions[0].split("||").some((group) =>
-    group.replace(/[()]/g, "").split("&&").every((term) => {
+  const groups = conditions[0].split("||").map((group) => {
+    const m = group.trim().match(/^(?:\(([^()]*)\)|([^()]*))$/);
+    assert.ok(m, `unexpected brackets in the condition: ${group.trim()}`);
+    return m[1] ?? m[2];
+  });
+  return groups.some((group) =>
+    group.split("&&").every((term) => {
       const m = term.trim().match(/^steps\.meta\.outputs\.([\w-]+) (==|!=) '([^']*)'$/);
       assert.ok(m, `cannot read this part of the condition: ${term.trim()}`);
       assert.ok(m[1] in outputs, `unknown output: ${m[1]}`);
