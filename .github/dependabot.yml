@@ -65,11 +65,11 @@ updates:
           - version-update:semver-major
     groups:
       # Grouping is aligned with the auto-merge safe class (dependabot-auto-merge.yml)
-      # so the boring class self-clears atomically and only the review-worthy bumps
-      # surface individually:
-      #   - npm-development: dev deps, minor+patch  -> auto (minor&&dev, or patch)
-      #   - npm-production:  prod deps, patch only   -> auto (patch)
-      #   - runtime minor (prod, minor): ungrouped -> individual PR -> MANUAL
+      # so the boring class self-clears atomically:
+      #   - npm-development: dev deps, minor+patch  -> auto
+      #   - npm-production:  prod deps, patch only   -> auto
+      #   - runtime minor (prod, minor): ungrouped -> individual PR -> auto (Founder
+      #     2026-12-24), so one red bump does not hold back the others
       #   - any major:                   npm-major (one PR) -> MANUAL (#296, 2026-10-23)
       npm-development:
         dependency-type: development
