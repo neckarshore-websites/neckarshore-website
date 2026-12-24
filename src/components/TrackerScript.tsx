@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { usePathname } from "next/navigation";
 import { onCLS, onFCP, onINP, onLCP, onTTFB, type Metric } from "web-vitals";
 import { BRAND } from "@/lib/brand";
 import { browserOptedOut } from "@/lib/tracking-signal";
@@ -75,13 +76,26 @@ function track(event: string, data?: Record<string, unknown>) {
 
 export default function TrackerScript() {
   const tracked = useRef(false);
+  const pathname = usePathname();
+  const countedPath = useRef<string | null>(null);
+
+  // Page view: once per page, also when next/link changes it without a page load. A jump to
+  // a section keeps the pathname and does not count. For such a change document.referrer and
+  // the campaign still belong to the first page, so the event says what a page load would:
+  // it came from this site, without a campaign.
+  useEffect(() => {
+    if (countedPath.current === pathname) return;
+    const firstPage = countedPath.current === null;
+    countedPath.current = pathname;
+    track(
+      "page_view",
+      firstPage ? undefined : { referrer: `https://${window.location.hostname}`, utm: undefined },
+    );
+  }, [pathname]);
 
   useEffect(() => {
     if (tracked.current) return;
     tracked.current = true;
-
-    // Page view
-    track("page_view");
 
     // Field Core Web Vitals — real-user LCP/INP/CLS/FCP/TTFB into /api/track.
     // Each library callback fires at most once per page load (LCP/CLS/INP flush

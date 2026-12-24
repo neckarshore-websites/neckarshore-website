@@ -6,11 +6,15 @@ Alle Tracking-Events auf neckarshore.ai. DSGVO-konform: kein Cookie, kein Finger
 
 | Event | Wann | Daten | Beispiel |
 |-------|------|-------|----------|
-| `page_view` | Seite geladen | `page`, `referrer`, `device` | `{page: "/", device: "mobile"}` |
+| `page_view` | Seite geöffnet, auch ohne Neuladen (`next/link`) | `page`, `referrer`, `device` | `{page: "/", device: "mobile"}` |
 | `scroll_depth` | Scroll-Schwelle erreicht | `depth` (25/50/75/100) | `{depth: 50}` |
 | `cta_click` | Klick auf CTA-Button | `action` | `{action: "cta_click"}` |
 | `nav_click` | Klick auf Nav-Link | `action` | `{action: "nav_services"}` |
 | `section_view` | Section zu 40% sichtbar | `section` | `{section: "omnopsis"}` |
+
+> **Note:** Bruch in der Zeitreihe am 2026-12-24. Vorher zählte `page_view` nur geladene Seiten;
+> Klicks auf interne Links über `next/link` fehlten. Werte davor und danach sind nicht vergleichbar.
+> `scroll_depth`, `section_view` und `web_vital` zählen weiter einmal pro geladener Seite.
 
 ## Nav-Links (nav_click)
 
