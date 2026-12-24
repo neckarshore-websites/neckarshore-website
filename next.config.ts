@@ -87,6 +87,8 @@ const nextConfig: NextConfig = {
   // Named imports (e.g. `import { Moon } from "lucide-react"`) are already
   // tree-shakeable; this pins the behaviour against future Next defaults.
   experimental: {
+    // Next 16.5 also writes upgrade notes for coding agents into AGENTS.md; same reason as above.
+    agentUpgrade: false,
     optimizePackageImports: ["lucide-react"],
   },
   // The /api/export route handler reads product source `.md` at REQUEST time (it serves

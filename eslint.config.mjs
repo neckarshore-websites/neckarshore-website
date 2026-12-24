@@ -15,6 +15,12 @@ const eslintConfig = defineConfig([
   ...nextTs,
   // Must come AFTER the presets: later config objects win on `settings`.
   { settings: { react: { version: reactVersion } } },
+  // The menu keeps plain <a> links on purpose. Measured 2026-12-24 in a production build with
+  // next/link instead: a second click on "/#services" no longer scrolled back to the section,
+  // and TrackerScript counted no page_view for /blog and /ki-beratung, because it counts page
+  // loads only. eslint-config-next 16.5 reports these links.
+  // REMOVAL CRITERION: TrackerScript counts route changes and the second click scrolls.
+  { files: ["src/components/Nav.tsx"], rules: { "@next/next/no-html-link-for-pages": "off" } },
   // Override default ignores of eslint-config-next.
   globalIgnores([
     // Default ignores of eslint-config-next:
