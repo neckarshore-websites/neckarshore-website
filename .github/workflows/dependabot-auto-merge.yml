@@ -33,8 +33,11 @@ jobs:
       # Safe class per the adopted policy:
       #   - patch          (any ecosystem)
       #   - github-actions (NON-MAJOR only — actions-majors go manual per the cohort-1 PIR)
-      #   - minor          (dev-dependency only)
-      # Everything else (runtime minor, ANY major incl. actions) falls through to manual review.
+      #   - minor          (development and runtime; Founder 2026-12-24, planning #2211)
+      # ANY major, actions included, falls through to manual review.
+      #
+      # An indirect minor is a security update as long as dependabot.yml has no `allow:` block:
+      # version updates then cover direct dependencies only (Founder 2026-10-28, clearpath#131).
       #
       # Green CI is the HARD gate: `--auto` holds the merge until every required check passes
       # on the final (rebased) head, so a bump that breaks a required check never merges, and
@@ -42,10 +45,9 @@ jobs:
       - name: Enable auto-merge for the safe class
         if: >
           steps.meta.outputs.update-type == 'version-update:semver-patch' ||
+          steps.meta.outputs.update-type == 'version-update:semver-minor' ||
           (steps.meta.outputs.package-ecosystem == 'github_actions' &&
-           steps.meta.outputs.update-type != 'version-update:semver-major') ||
-          (steps.meta.outputs.update-type == 'version-update:semver-minor' &&
-           steps.meta.outputs.dependency-type == 'direct:development')
+           steps.meta.outputs.update-type != 'version-update:semver-major')
         run: gh pr merge --auto --squash "$PR_URL"
         env:
           PR_URL: ${{ github.event.pull_request.html_url }}
