@@ -1,9 +1,9 @@
 {
   "byType": {
-    "e2e": 1264,
-    "integration": 2411,
+    "e2e": 1266,
+    "integration": 2450,
     "smoke": 1,
-    "unit": 5113
+    "unit": 5126
   },
   "declared": {
     "e2e": 10,
@@ -17,14 +17,14 @@
     {
       "audited_sha": null,
       "byType": {
-        "integration": 2310,
+        "integration": 2349,
         "unit": 69
       },
       "endpoints": 0,
       "lenses": {},
       "private": true,
       "repo": "privates Repo",
-      "total": 2379
+      "total": 2418
     },
     {
       "audited_sha": "7360478fabf1750584acff9ea9756d5ed00f6523",
@@ -136,18 +136,18 @@
       "total": 14
     },
     {
-      "audited_sha": "c5d4957b5ef03ce8d17aebbe376c9623b139a5f6",
+      "audited_sha": "eb7b1eff810d196afd2df66a2cca12a9086a690d",
       "byType": {
-        "e2e": 613,
-        "unit": 454
+        "e2e": 615,
+        "unit": 467
       },
       "endpoints": 0,
       "lenses": {},
       "repo": "neckarshore-websites/neckarshore-website",
-      "total": 1067
+      "total": 1082
     },
     {
-      "audited_sha": "48c0e9136ae2dbe207eeddfa2e5c4a49c691de12",
+      "audited_sha": "c95a194ce0ec059c1e50e3d5fe925f99210c8d00",
       "byType": {
         "e2e": 57,
         "unit": 129
@@ -239,7 +239,7 @@
   "red": [],
   "reporting": 18,
   "repos": 20,
-  "total": 8948,
+  "total": 9002,
   "unmigrated": [
     "privates Repo",
     "ClearPath",
@@ -254,5 +254,5 @@
     "Omnopsis"
   ],
   "untyped_total": 159,
-  "updatedAt": "2026-12-23T11:07:34Z"
+  "updatedAt": "2026-12-25T11:19:20Z"
 }
