@@ -9,12 +9,14 @@ import { test, expect } from "./site-test";
 
 const SIZES = [
   { name: "laptop", width: 1470, height: 802 },
-  { name: "phone", width: 390, height: 844 },
+  { name: "tablet", width: 768, height: 1024 },
+  { name: "large phone", width: 414, height: 896 },
+  { name: "phone", width: 393, height: 852 },
 ];
 
 test.describe("Contact form — thank-you message", () => {
   // Never against a live site: there the form sends a real mail.
-  test.skip(({ baseURL }) => !baseURL?.includes("localhost"), "sends a real mail outside localhost");
+  test.skip(({ baseURL }) => new URL(baseURL ?? "https://unknown.invalid").hostname !== "localhost", "sends a real mail outside localhost");
 
   for (const { name, width, height } of SIZES) {
     test(`TC-CNF-001: it is in view and focused after sending (${name})`, async ({ page }) => {
