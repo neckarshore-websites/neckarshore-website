@@ -1,7 +1,7 @@
 {
-  "updatedAt": "2026-12-25T11:17:50Z",
+  "updatedAt": "2026-12-26T10:46:07Z",
   "startDate": "2026-03-22",
-  "seriesTotal": 13996,
+  "seriesTotal": 14012,
   "weeks": [
     {
       "week": "2026-03-21",
@@ -293,7 +293,7 @@
     },
     {
       "week": "2026-12-20",
-      "total": 215
+      "total": 231
     }
   ],
   "months": [
@@ -335,21 +335,21 @@
     },
     {
       "month": "2026-12",
-      "total": 723
+      "total": 739
     }
   ],
   "areas": [
     {
       "area": "Infrastruktur",
-      "total": 7332
+      "total": 7346
     },
     {
       "area": "Websites",
-      "total": 2166
+      "total": 2167
     },
     {
       "area": "MMPs",
-      "total": 1973
+      "total": 1974
     },
     {
       "area": "Omnopsis",
