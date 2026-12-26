@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useEffect, useRef } from "react";
 import { sendContact } from "@/app/actions/inquiry";
 import { CONTACT_INITIAL_STATE } from "@/app/actions/inquiry-state";
 import { Turnstile } from "@/components/Turnstile";
@@ -32,9 +32,24 @@ export default function ContactForm({
     CONTACT_INITIAL_STATE,
   );
 
+  // The tall form collapses to one short message, which would leave the visitor at the FAQ below.
+  // So the message is brought into view, and the focus moves with it: the send button that had it
+  // is gone. "instant", because the page has just jumped anyway.
+  const thanksRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (state.status !== "success") return;
+    thanksRef.current?.focus({ preventScroll: true });
+    thanksRef.current?.scrollIntoView({ block: "center", behavior: "instant" });
+  }, [state.status]);
+
   if (state.status === "success") {
     return (
-      <div className="rounded-lg border border-accent/30 bg-white p-6 dark:bg-surface">
+      <div
+        ref={thanksRef}
+        role="status"
+        tabIndex={-1}
+        className="rounded-lg border border-accent/30 bg-white p-6 outline-none dark:bg-surface"
+      >
         <p className="text-base text-primary dark:text-text-primary">
           Danke für Ihre Nachricht — ich melde mich zeitnah zurück.
         </p>

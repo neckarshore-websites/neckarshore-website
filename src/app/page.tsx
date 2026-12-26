@@ -420,7 +420,7 @@ export default function Home() {
               className="mx-auto mt-12 max-w-[560px] border-t border-primary/10 pt-10 text-left dark:border-text-secondary/15"
             >
               <p className="mb-5 text-center text-base text-muted dark:text-text-secondary">
-                Lieber schreiben? Schreib mir direkt eine Nachricht:
+                Lieber schreiben? Einfach hier eine Nachricht schicken:
               </p>
               <ContactForm turnstileSitekey={captchaSitekey()} />
             </div>
