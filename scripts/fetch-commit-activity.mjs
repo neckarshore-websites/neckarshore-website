@@ -26,7 +26,9 @@
  * in `reposMissing`, which the page renders. A timeline that silently drops a
  * repo would understate the estate and look perfectly healthy doing it.
  *
- * Usage:  STATS_PAT=... node scripts/fetch-commit-activity.mjs
+ * Usage:  STATS_PAT=... STATS_CONFIG_RESOLVED=/tmp/x.json node scripts/fetch-commit-activity.mjs
+ *         The list is the one check-repo-list.mjs resolved: stats-config.json itself
+ *         carries private repos as numbers only (planning#4708).
  * Tests:  node --test tests/unit/commit-activity.test.mjs   (pure part only)
  */
 
@@ -111,7 +113,7 @@ async function ghJson(path, token, { retries = 4 } = {}) {
       await new Promise((r) => setTimeout(r, 2000 * (attempt + 1)));
       continue;
     }
-    if (!res.ok) throw new Error(`GitHub ${res.status} auf ${path}`);
+    if (!res.ok) throw Object.assign(new Error(`GitHub ${res.status} auf ${path}`), { status: res.status });
     return res.json();
   }
   return null; // still warming after the last retry — caller counts it as missing
@@ -125,8 +127,13 @@ async function main() {
     process.exit(1);
   }
 
-  const configUrl = new URL("../stats-config.json", import.meta.url);
-  const config = JSON.parse(readFileSync(configUrl, "utf8"));
+  const configPath = process.env.STATS_CONFIG_RESOLVED;
+  if (!configPath) {
+    console.error("FAIL: STATS_CONFIG_RESOLVED fehlt. stats-config.json allein kennt nur die");
+    console.error("oeffentlichen Repos; die Zeitleiste waere still zu flach.");
+    process.exit(1);
+  }
+  const config = JSON.parse(readFileSync(configPath, "utf8"));
 
   const series = [];
   let missing = 0;
@@ -136,11 +143,12 @@ async function main() {
     try {
       data = await ghJson(`/repos/${slug}/stats/commit_activity`, token);
     } catch (err) {
-      console.warn(`  WARN ${slug}: ${err.message}`);
+      // err.message carries the request path, and with it the slug: only its status is printed.
+      console.warn(`  WARN ${repo.label}: ${err.status ? `GitHub ${err.status}` : "Abruf fehlgeschlagen"}`);
     }
     if (!Array.isArray(data)) {
-      // Log the SLUG here only — this is CI output, not a served artifact.
-      console.warn(`  WARN ${slug}: keine Aktivitaetsdaten (202/leer) — zaehlt als unvollstaendig`);
+      // The label, not the slug: this log is public (planning#4708).
+      console.warn(`  WARN ${repo.label}: keine Aktivitaetsdaten (202/leer) — zaehlt als unvollstaendig`);
       missing++;
       continue;
     }

@@ -21,7 +21,9 @@
  * separation (bug-prone logic unit-gated; I/O in the caller).
  *
  * CLI usage (from update-stats.yml, AFTER the fetch loop):
- *   node scripts/check-stats-staleness.mjs <stats-config.json> <stats-dir> [thresholdDays] [nowISO]
+ *   node scripts/check-stats-staleness.mjs <resolved-config.json> <stats-dir> [thresholdDays] [nowISO]
+ *   - the config is the list check-repo-list.mjs resolved; a private repo is reported by its
+ *     `label` (its number), because the log and the job summary are public (planning#4708).
  *   - stats-dir holds one file per fetched producer, named "<owner>__<name>.json" (same as the
  *     aggregator's input). Only repos that declare a statsPath are EXPECTED producers.
  * Exit code: ALWAYS 0 (fail-open). Emits a `### Estate staleness` block to $GITHUB_STEP_SUMMARY.
@@ -97,7 +99,7 @@ function readExpectedProducers(configPath, statsDir) {
     } catch {
       updatedAt = null; // missing/unparseable -> unknown age -> stale (surfaced, never silent)
     }
-    return { repo: `${r.owner}/${r.name}`, updatedAt };
+    return { repo: r.label ?? `${r.owner}/${r.name}`, updatedAt };
   });
 }
 
