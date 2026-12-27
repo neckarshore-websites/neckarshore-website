@@ -62,7 +62,7 @@
  *     ticket step as `privat:id=<number>` (labelFor). The names are read from
  *     GitHub at run time and go to ONE place: the resolved list at
  *     $STATS_CONFIG_RESOLVED, outside the checkout, which the later steps of
- *     the same job read. Each private name is also registered as a log mask,
+ *     the same job read. Each private slug is also registered as a log mask,
  *     as a second line behind the labels, never instead of them.
  *     Sets are still compared, not lengths: the number is the identity.
  *  7. NO NEW DEPENDENCY. Zero-dep Node with fetch, same house style as
@@ -323,14 +323,24 @@ async function resolveConfigured(config, token) {
   };
 }
 
-/** Second line behind the labels: the runner blanks these strings in the log. */
+/**
+ * Pure. Second line behind the labels: the strings the runner blanks in the log.
+ * Full owner/name ONLY, never the bare name. A bare name can be an ordinary word
+ * inside public text, and a blank in a sentence everybody knows spells the name
+ * out ("obsidian-***-autopilot"). For the same reason a slug that is the start of
+ * a public one is left out.
+ */
+export function maskable(metas) {
+  const open = metas.filter((m) => m.private === false).map((m) => m.full_name);
+  return metas
+    .filter((m) => m.private !== false)
+    .map((m) => m.full_name)
+    .filter((slug) => !open.some((o) => o.includes(slug)));
+}
+
 function maskNames(metas) {
   if (!process.env.GITHUB_ACTIONS) return;
-  for (const m of metas) {
-    if (m.private === false) continue;
-    console.log(`::add-mask::${m.full_name}`);
-    console.log(`::add-mask::${m.full_name.split("/")[1]}`);
-  }
+  for (const slug of maskable(metas)) console.log(`::add-mask::${slug}`);
 }
 
 async function main() {
@@ -354,7 +364,6 @@ async function main() {
   const live = await fetchLive(token);
   maskNames(live);
   const { entries, resolved, archived, renamed } = await resolveConfigured(config, token);
-  maskNames(entries.map((e) => e.meta));
   const verdict = evaluate({ configured: resolved, live: live.map(labelFor), archived, renamed });
 
   console.log(report(verdict));

@@ -7,6 +7,7 @@ import {
   report,
   findRenames,
   labelFor,
+  maskable,
   namingProblems,
   resolvedConfig,
   ORGS,
@@ -298,6 +299,15 @@ test("resolvedConfig keeps the old one-list shape and adds label and id", () => 
       { id: 7, owner: "o", name: "secret", label: "privat:id=7", private: true, statsPath: "stats.json", statsRef: "d" },
     ],
   });
+});
+
+test("only full private slugs are masked — a blanked word in public text would spell the name", () => {
+  const metas = [
+    { id: 1, full_name: "o/obsidian-word-autopilot", private: false },
+    { id: 2, full_name: "o/word", private: true },
+    { id: 3, full_name: "o/obsidian", private: true },
+  ];
+  assert.deepEqual(maskable(metas), ["o/word"], "no bare name, and no slug that sits inside a public one");
 });
 
 test("update-stats.yml prints labels, never the slug or the resolved list", () => {
