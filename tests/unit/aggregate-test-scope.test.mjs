@@ -45,9 +45,10 @@ function runAggregator(repos, seed) {
     mkdirSync(statsDir);
 
     const config = {
-      repos: repos.map(({ owner, name, statsPath }) => ({
+      repos: repos.map(({ owner, name, statsPath, id, label }) => ({
         owner,
         name,
+        ...(id !== undefined ? { id, label } : {}),
         ...(statsPath !== undefined ? { statsPath } : {}),
       })),
     };
@@ -326,7 +327,7 @@ test("unstamped[] lists null-sha rows + the aggregator emits a fail-open WARN (s
   // Only the genuinely un-stamped row appears; the stamped live producer + stamped seed row do not.
   assert.deepEqual(json.unstamped, ["seed/no-sha"]);
   assert.match(stderr, /WARN.*audited_sha:null/, "the aggregator emits a visible un-stamped WARN");
-  assert.match(stderr, /seed\/no-sha/, "the WARN names the offending repo");
+  assert.ok(!stderr.includes("seed/no-sha"), "the WARN runs before the withhold step: count only, no slug");
 });
 
 test("a live producer with NO audited_sha also lands in unstamped[] (the omnopsis-backend shape)", () => {
@@ -361,7 +362,7 @@ test("fully-stamped rollup → unstamped[] is empty and NO WARN fires", () => {
 
 test("seed: repos with a known Lenin Durchstich carry a non-null audited_sha", () => {
   const seed = JSON.parse(readFileSync(SEED_PATH, "utf8"));
-  const bySlug = Object.fromEntries(seed.repos.map((r) => [r.repo, r]));
+  const bySlug = Object.fromEntries(seed.repos.map((r) => [r.repo ?? r.id, r]));
   // Die Repos mit einem Lenin-Durchstich (5 Berichte 2026-06-19..2026-06-30), die HEUTE noch in der
   // Saat stehen. Geprueft wird non-null + Hex-Form, NICHT die exakte SHA — eine berechtigte
   // Nachpruefung darf neu stempeln.
@@ -377,7 +378,7 @@ test("seed: repos with a known Lenin Durchstich carry a non-null audited_sha", (
   const KNOWN_DURCHSTICH = [
     "neckarshore-websites/neckarshore-website",
     "omnopsis-ai/omnopsis-frontend",
-    "neckarshore-ai/dev-environment",
+    1232814231, // a private repo without a released name: listed by number (planning#4708)
     "omnopsis-ai/omnopsis-contracts",
     // neckarshore-ai/observatory — 2026-08-27 aus der Saat entfernt, weil das Repo bei GitHub
     // archiviert ist (gh api repos/neckarshore-ai/observatory -> archived=true, letzter Push
@@ -606,4 +607,42 @@ test("a red producer whose emitted .repo differs from its config slug still land
   ]);
   assert.deepEqual(json.red, ["o/old"]);
   assert.deepEqual(json.slug_mismatch, [{ config: "o/old", emitted: "o/new" }]);
+});
+
+// ── Private repos by number (planning#4708, Founder 2026-12-22: "Öffentlich lassen, Namen raus") ──
+
+test("a private producer is printed by its label, never by its slug", () => {
+  const { stderr, json } = runAggregator([
+    { owner: "o", name: "secret-gone", id: 7, label: "privat:id=7", statsPath: "s.json" },
+    { owner: "o", name: "secret-red", id: 8, label: "privat:id=8", statsPath: "s.json", stats: { red: true, tests: { total: 5 } } },
+  ]);
+  assert.match(stderr, /privat:id=7 — stats\.json absent/);
+  assert.match(stderr, /privat:id=8 — stats\.json says red:true/);
+  assert.ok(!stderr.includes("secret-"), "no private slug in the public log");
+  assert.deepEqual(json.missing, ["o/secret-gone"], "the object keeps the slug; the withhold step maps it");
+});
+
+test("a seed row by number: live wins over it, and without a live producer it counts", () => {
+  const seed = { floor: true, repos: [{ id: 7, total: 30 }, { id: 8, total: 4 }, { id: 9, total: 2 }] };
+  const { json } = runAggregator(
+    [
+      { owner: "o", name: "live", id: 7, label: "privat:id=7", statsPath: "s.json", stats: { tests: { total: 10 } } },
+      { owner: "o", name: "quiet", id: 8, label: "privat:id=8" },
+    ],
+    seed,
+  );
+  assert.equal(json.total, 16, "10 live + 4 seed + 2 seed without a config row; the 30 is dropped");
+  assert.deepEqual(json.per_repo.map((r) => r.repo).sort(), ["id:9", "o/live", "o/quiet"]);
+});
+
+test("seed: a row is named by a public repo or a released product, everything else by number", () => {
+  const read = (rel) => JSON.parse(readFileSync(path.resolve(__dirname, "../..", rel), "utf8"));
+  const allowed = new Set([
+    ...read("stats-config.json").repos.map((r) => `${r.owner}/${r.name}`),
+    ...read("disclosure-config.json").named_private,
+  ]);
+  read("estate-test-scope-seed.json").repos.forEach((r, i) => {
+    if (r.repo === undefined) assert.ok(Number.isInteger(r.id), `row ${i} has neither repo nor id`);
+    else assert.ok(allowed.has(r.repo), `row ${i}: private repo without a released name, use its number`);
+  });
 });

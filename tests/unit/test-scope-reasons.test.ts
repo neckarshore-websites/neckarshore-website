@@ -53,17 +53,15 @@ test("rows name only public repositories or released products, never a private s
     private?: boolean;
   }[];
   const released = new Set<string>(Object.values(disclosure.display_overrides));
-  const privateSlugs = config
-    .filter((r) => r.private)
-    .map((r) => `${r.owner}/${r.name}`);
   const publicNames = new Set(
     config
       .filter((r) => !r.private)
       .flatMap((r) => [r.name, `${r.owner}/${r.name}`]),
   );
   const text = JSON.stringify(reasons);
-  for (const slug of privateSlugs)
-    assert.ok(!text.includes(slug), `private slug ${slug} in the file`);
+  // stats-config holds no private name any more (planning#4708): any slug that is not public fails.
+  for (const slug of text.match(/(?:neckarshore-[a-z]+|omnopsis-ai)\/[\w.-]+/g) ?? [])
+    assert.ok(publicNames.has(slug), "a slug that is not public in the file");
   for (const g of reasons.groups) {
     for (const r of g.rows) {
       assert.ok(

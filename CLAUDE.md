@@ -164,23 +164,28 @@ repo's raw slug must never reach a **served** artifact. Two layers enforce this:
    `display_overrides` entry — the generator AND the withhold script fail-close otherwise.
 
 2. **Durable leak gate (`scripts/check-private-slug-leak.sh`, `npm run check:privacy`)** — backlog
-   #267. Fails a PR if a private slug appears raw in any **served** file under `public/`. Runs in
-   `unit.yml` via `npm run test:unit`. Known-private = `(stats-config − repositories.json live-public)
-   ∪ named_private`, fail-closed; **no `stats-config.private==true` union** (that false-reds
-   `clearpath`, which is stale-private but live-public).
+   #267. Fails a PR if a slug of our six orgs that is not live-public (`public/repositories.json`)
+   appears raw in any **served** file under `public/`. Runs in `unit.yml` via `npm run test:unit`.
+   It prints file and line, never the slug: the CI log is public.
 
-### Served-vs-config boundary (Founder decision 2026-07-01: **accept + document**)
+### Private repos by number, never by name (Founder 2026-12-22, planning#4708: "Öffentlich lassen, Namen raus")
 
-The gate scans the **served surface** (`public/*` — crawlable/fetchable, where #94/#95 leaked). It
-does **not** scan the build-config SOURCES (`stats-config.json` · `disclosure-config.json` ·
-`estate-test-scope-seed.json`): they list private slugs **by design** (clone discovery / the
-private→product-name map / the floor) and are the gate's known-private SOURCE — **git-source only,
-never served/crawlable**. Private repo NAMES in that public build-config source are an **accepted,
-structural boundary** (existence-disclosure to a narrow technical audience — not secrets/credentials/
-customer-data; no crawler/search/visitor path touches it). Scrubbing one source (e.g. the seed)
-while `stats-config.json` lists the same slugs buys zero git-source privacy and breaks
-live-wins-by-slug dedup — so we don't. If this boundary is ever revisited, the fix is infra (move
-discovery config to private storage), not a code tweak.
+This repository is public, and so are its Actions logs, job summaries and issues. This replaces the
+decision of 2026-07-01 ("accept + document"), which accepted private names in the build config.
+
+- **`stats-config.json`**: public repos by name in `repos`, private repos by GitHub number in
+  `privateRepos` (`id`, optional `statsPath` / `statsRef`, nothing else). Without access GitHub
+  answers a number with 404. A new private repo: `gh api repos/<owner>/<name> --jq .id`.
+- **`estate-test-scope-seed.json`**: a private repo without a released name is a row with `id`
+  instead of `repo`.
+- **`update-stats.yml`**: `check-repo-list.mjs` reads the names from GitHub and writes the full list
+  to `$STATS_CONFIG_RESOLVED` in the runner's temp folder. Later steps read that file and print a
+  repo's `label` (`privat:id=<number>`), never its slug. Never cat that file or copy it into the tree.
+- **`disclosure-config.json`** keeps the slugs of the private products whose names are released; the
+  pipeline needs them to map slug to product name.
+- Unit tests hold the first three (`check-repo-list`, `aggregate-test-scope`). Not covered: prose and
+  comments. Do not write the name of an unreleased private repo into a file, a pull request or an
+  issue here. Old commits, logs and issues keep the names (accepted, no history rewrite).
 
 ## SEO — Structured Data (JSON-LD)
 

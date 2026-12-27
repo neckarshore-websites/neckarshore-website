@@ -18,9 +18,10 @@
 # Gegenzug ist nicht der Takt, sondern der Kanal — dieser Wächter meldet in einen VORGANG, der offen
 # bleibt, bis ihn jemand schließt, statt in eine Mail, die vorbeirauscht.
 #
-# WARUM STATS_PAT: drei der fünf gestempelten Zeilen zeigen auf PRIVATE Repos (omnopsis-frontend,
-# omnopsis-contracts, dev-environment). Ohne sie wären drei von fünf Zeilen dauerhaft "unmessbar"
-# und das Tor dauerhaft rot aus dem falschen Grund. OFFENGELEGT, NICHT NEBENBEI: das erweitert die
+# WARUM STATS_PAT: mehrere gestempelte Zeilen zeigen auf PRIVATE Repos. Ohne ihn wären sie dauerhaft
+# "unmessbar" und das Tor dauerhaft rot aus dem falschen Grund. Zeilen mit `id` statt `repo` sind
+# private Repos ohne freigegebenen Namen; sie erscheinen in Protokoll und Zusammenfassung als Nummer.
+#  OFFENGELEGT, NICHT NEBENBEI: das erweitert die
 # Abhängigkeit von einem stehenden Admin-Credential, die als #2030 bereits als eigener Vorgang steht.
 # Dieser Workflow führt kein neues Geheimnis ein — er benutzt das vorhandene und sagt es hier.
 name: Seed SHA Watchdog

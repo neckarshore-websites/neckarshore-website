@@ -6,27 +6,23 @@
 # (#94) → estate-test-scope.json + its missing[] + the Actions log (#95). Each patch was correct
 # but reactive; this gate fails the PR before a new SERVED artifact can leak a private slug.
 #
-# SCOPE — what this gate scans, and why (the served-vs-config line, per the disclosure-config PIR):
-#   · SCANS  the SERVED surface: every file under `public/` (Next serves these at URLs; crawlers
-#     fetch + index them — this is where #94/#95 actually leaked). "privates Repo", product display
-#     names, and public slugs are all fine; a raw PRIVATE owner/name slug is the defect.
-#   · DOES NOT scan the build-config SOURCES (stats-config.json · disclosure-config.json ·
-#     estate-test-scope-seed.json). They list private slugs BY DESIGN — stats-config is clone-
-#     discovery, disclosure-config is the private→product-name map, the seed is the floor. They are
-#     this gate's authoritative SOURCE-OF-TRUTH for "what is private", not a leak surface: they are
-#     git-source only (never served at a URL, never crawlable). Their git-source exposure of private
-#     repo NAMES is a separate, narrower question (a policy/infra decision — private discovery
-#     config), tracked apart from this gate. Scrubbing one (e.g. the seed) while stats-config remains
-#     buys zero git-source privacy and breaks live-wins-by-slug dedup — so this gate does NOT do that.
+# SCOPE: every file under `public/` (Next serves these at URLs; crawlers fetch and index them — this
+#   is where #94/#95 actually leaked). "privates Repo", product display names and public slugs are
+#   fine; a raw PRIVATE owner/name slug is the defect.
 #
-# KNOWN-PRIVATE SET (deterministic, no network, fail-closed):
-#   known_private = (all stats-config slugs) − (LIVE-public slugs from public/repositories.json)
-#                   ∪ disclosure-config.json.named_private
-#   The complement-of-live-public is the fail-safe source: a slug the last cron did NOT confirm
-#   live-public is treated as private. This is why a stale stats-config `.private` flag can't cause
-#   a false positive — e.g. clearpath-52 (`private:true` in stats-config but LIVE-public) is in
-#   repositories.json, so it is correctly EXCLUDED from known_private and may appear named.
-#   (Do NOT union stats-config `.private==true` — that would re-introduce the clearpath false red.)
+# HOW IT KNOWS WHAT IS PRIVATE (no network, no list of names, fail-closed):
+#   every owner/name slug of the six company orgs found in a served file must be on the LIVE-public
+#   list (public/repositories.json, written daily from GitHub). Anything else is treated as private.
+#   Until 2026-12-27 the gate compared against the private names in stats-config.json. Those names
+#   are gone (planning#4708, Founder 2026-12-22: "Öffentlich lassen, Namen raus"), and the reversed
+#   question is the stronger one: it also catches a private repo nobody has listed anywhere.
+#   A named_private slug (disclosure-config.json) is caught the same way: it is not live-public.
+#
+# A PUBLIC REPO THAT LEFT THE LIST (renamed, archived, transferred) still stands in the served history
+#   (estate-test-scope-history.jsonl). Its name was public, so it goes into FORMERLY_PUBLIC below: one
+#   reviewed line per repo, for the history file only. NEVER add a repo that was not public.
+#
+# OUTPUT: file and line only, never the slug. This log is public too.
 #
 # Usage:
 #   scripts/check-private-slug-leak.sh [scan-dir]   # scan-dir default: public
@@ -36,42 +32,51 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 SCAN_DIR="${1:-public}"
-STATS_CONFIG="stats-config.json"
 REPOS_JSON="public/repositories.json"
-DISCLOSURE="disclosure-config.json"
 
-for f in "$STATS_CONFIG" "$REPOS_JSON" "$DISCLOSURE"; do
-  [ -f "$f" ] || { echo "FATAL: missing required source $f" >&2; exit 2; }
-done
+[ -f "$REPOS_JSON" ] || { echo "FATAL: missing required source $REPOS_JSON" >&2; exit 2; }
 [ -d "$SCAN_DIR" ] || { echo "FATAL: scan dir $SCAN_DIR not found" >&2; exit 2; }
 
-# known_private = (stats-config − live-public) ∪ named_private, one owner/name slug per line, A→Z.
-PATTERNS="$(mktemp)"
-trap 'rm -f "$PATTERNS"' EXIT
-jq -r --slurpfile repos "$REPOS_JSON" --slurpfile disc "$DISCLOSURE" '
-  ([$repos[0].repos[] | "\(.owner)/\(.name)"]) as $public
-  | ([.repos[] | "\(.owner)/\(.name)"]) as $universe
-  | ($universe - $public) + $disc[0].named_private
-  | unique | .[]
-' "$STATS_CONFIG" > "$PATTERNS"
+PUBLIC_SLUGS="$(mktemp)"
+HITS="$(mktemp)"
+trap 'rm -f "$PUBLIC_SLUGS" "$HITS"' EXIT
+jq -r '.repos[] | "\(.owner)/\(.name)"' "$REPOS_JSON" | sort -u > "$PUBLIC_SLUGS"
+[ -s "$PUBLIC_SLUGS" ] || { echo "FATAL: $REPOS_JSON lists no public repo — nothing to compare against" >&2; exit 2; }
 
-COUNT=$(wc -l < "$PATTERNS" | tr -d ' ')
-if [ "$COUNT" -eq 0 ]; then
-  echo "WARN: known-private set is empty — nothing to check (every stats-config repo is live-public?)." >&2
-  exit 0
-fi
+# The org list is the membership rule in scripts/check-repo-list.mjs (ORGS); the unit test holds the
+# two together.
+ORGS='neckarshore-agents|neckarshore-ai|neckarshore-mmps|neckarshore-skills|neckarshore-websites|omnopsis-ai'
 
-echo "check-private-slug-leak: scanning $SCAN_DIR/ against ${COUNT} known-private slugs (build-config is SOURCE, not scanned)."
+# Formerly public repos, one owner/name per line, A→Z. grafowerk-website stands here ahead of its
+# transfer to its owner (neckarshore-website#374), so that day needs no change to this gate.
+FORMERLY_PUBLIC='
+neckarshore-websites/grafowerk-website
+'
+HISTORY_FILE="estate-test-scope-history.jsonl"
 
-# grep -F (fixed strings), -I (skip binary assets), -r (recursive), -n (line). Exit 0 = a match was
-# found = a LEAK. Guarded so `set -e` does not treat grep's no-match exit(1) as a script failure.
-if MATCHES=$(grep -rIFn -f "$PATTERNS" "$SCAN_DIR" 2>/dev/null); then
-  echo "FATAL: private repo slug(s) leaked into a SERVED artifact under $SCAN_DIR/:" >&2
-  echo "$MATCHES" >&2
+# grep: -I skips binaries, -o prints each slug on its own as file:line:slug. Exit 1 = no slug at all,
+# which is fine; exit 2 = grep itself failed, which must not read as clean.
+rc=0
+grep -rIonE "(${ORGS})/[A-Za-z0-9._-]*[A-Za-z0-9_-]" "$SCAN_DIR" > "$HITS" || rc=$?
+[ "$rc" -le 1 ] || { echo "FATAL: grep failed with exit $rc" >&2; exit 2; }
+
+echo "check-private-slug-leak: $(wc -l < "$HITS" | tr -d ' ') slug(s) in $SCAN_DIR/ checked against $(wc -l < "$PUBLIC_SLUGS" | tr -d ' ') live-public repos."
+
+LEAKS=$(FORMERLY="$FORMERLY_PUBLIC" awk -F: -v hist="$HISTORY_FILE" '
+  BEGIN { n = split(ENVIRON["FORMERLY"], f, "\n"); for (i = 1; i <= n; i++) if (f[i] != "") former[f[i]] = 1 }
+  NR == FNR { pub[$0] = 1; next }
+  { slug = $NF; name = $1; sub(/.*\//, "", name)
+    if (slug in pub) next
+    if (name == hist && slug in former) next
+    print $1 ":" $2 }' "$PUBLIC_SLUGS" "$HITS" | sort -u)
+if [ -n "$LEAKS" ]; then
+  echo "FATAL: slug(s) of a repo that is not live-public in a SERVED artifact under $SCAN_DIR/ (file:line):" >&2
+  echo "$LEAKS" >&2
   echo "" >&2
-  echo "A private owner/name slug must never appear raw in a served file. If a repo legitimately" >&2
-  echo "went public, it will be in public/repositories.json (a deliberate review trigger). If it is" >&2
-  echo "an approved-private product, it must render as its product name (disclosure-config.json)." >&2
+  echo "A private owner/name slug must never appear raw in a served file. If the repo went public, the" >&2
+  echo "next update-stats run lists it in public/repositories.json. If it is an approved-private product," >&2
+  echo "it must render as its product name (disclosure-config.json). If it WAS public and left the list" >&2
+  echo "(renamed, archived, transferred), add it to FORMERLY_PUBLIC in this script." >&2
   exit 1
 fi
 
