@@ -18,6 +18,10 @@
 #   question is the stronger one: it also catches a private repo nobody has listed anywhere.
 #   A named_private slug (disclosure-config.json) is caught the same way: it is not live-public.
 #
+# A PUBLIC REPO THAT LEFT THE LIST (renamed, archived, transferred) still stands in the served history
+#   (estate-test-scope-history.jsonl). Its name was public, so it goes into FORMERLY_PUBLIC below: one
+#   reviewed line per repo, for the history file only. NEVER add a repo that was not public.
+#
 # OUTPUT: file and line only, never the slug. This log is public too.
 #
 # Usage:
@@ -43,6 +47,13 @@ jq -r '.repos[] | "\(.owner)/\(.name)"' "$REPOS_JSON" | sort -u > "$PUBLIC_SLUGS
 # two together.
 ORGS='neckarshore-agents|neckarshore-ai|neckarshore-mmps|neckarshore-skills|neckarshore-websites|omnopsis-ai'
 
+# Formerly public repos, one owner/name per line, A→Z. grafowerk-website stands here ahead of its
+# transfer to its owner (neckarshore-website#374), so that day needs no change to this gate.
+FORMERLY_PUBLIC='
+neckarshore-websites/grafowerk-website
+'
+HISTORY_FILE="estate-test-scope-history.jsonl"
+
 # grep: -I skips binaries, -o prints each slug on its own as file:line:slug. Exit 1 = no slug at all,
 # which is fine; exit 2 = grep itself failed, which must not read as clean.
 rc=0
@@ -51,14 +62,21 @@ grep -rIonE "(${ORGS})/[A-Za-z0-9._-]*[A-Za-z0-9_-]" "$SCAN_DIR" > "$HITS" || rc
 
 echo "check-private-slug-leak: $(wc -l < "$HITS" | tr -d ' ') slug(s) in $SCAN_DIR/ checked against $(wc -l < "$PUBLIC_SLUGS" | tr -d ' ') live-public repos."
 
-LEAKS=$(awk -F: 'NR==FNR { pub[$0]=1; next } { slug=$NF; if (!(slug in pub)) print $1 ":" $2 }' "$PUBLIC_SLUGS" "$HITS" | sort -u)
+LEAKS=$(FORMERLY="$FORMERLY_PUBLIC" awk -F: -v hist="$HISTORY_FILE" '
+  BEGIN { n = split(ENVIRON["FORMERLY"], f, "\n"); for (i = 1; i <= n; i++) if (f[i] != "") former[f[i]] = 1 }
+  NR == FNR { pub[$0] = 1; next }
+  { slug = $NF; name = $1; sub(/.*\//, "", name)
+    if (slug in pub) next
+    if (name == hist && slug in former) next
+    print $1 ":" $2 }' "$PUBLIC_SLUGS" "$HITS" | sort -u)
 if [ -n "$LEAKS" ]; then
   echo "FATAL: slug(s) of a repo that is not live-public in a SERVED artifact under $SCAN_DIR/ (file:line):" >&2
   echo "$LEAKS" >&2
   echo "" >&2
   echo "A private owner/name slug must never appear raw in a served file. If the repo went public, the" >&2
   echo "next update-stats run lists it in public/repositories.json. If it is an approved-private product," >&2
-  echo "it must render as its product name (disclosure-config.json)." >&2
+  echo "it must render as its product name (disclosure-config.json). If it WAS public and left the list" >&2
+  echo "(renamed, archived, transferred), add it to FORMERLY_PUBLIC in this script." >&2
   exit 1
 fi
 

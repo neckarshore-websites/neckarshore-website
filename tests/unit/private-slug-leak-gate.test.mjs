@@ -35,9 +35,9 @@ function runGate(scanDir) {
 }
 
 /** Write a single served-file fixture containing `content` into a fresh temp dir; return the dir. */
-function fixtureDir(content) {
+function fixtureDir(content, name = "served.json") {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "privacy-gate-"));
-  fs.writeFileSync(path.join(dir, "served.json"), content);
+  fs.writeFileSync(path.join(dir, name), content);
   return dir;
 }
 
@@ -91,5 +91,29 @@ test("ALLOWED: a public slug and a product display-name never trip the gate", ()
     assert.equal(res.status, 0, `public slug + product name + anonymized label are all fine:\n${res.stderr}`);
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("FORMERLY PUBLIC: allowed in the history file only, and only when listed", () => {
+  // Run against a copy of the repo's list without the repo, as on the day it leaves.
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "privacy-gate-root-"));
+  try {
+    fs.mkdirSync(path.join(root, "scripts"));
+    fs.mkdirSync(path.join(root, "public"));
+    fs.copyFileSync(SCRIPT, path.join(root, "scripts", "gate.sh"));
+    const live = { repos: [{ owner: "neckarshore-ai", name: "live-checks" }] };
+    fs.writeFileSync(path.join(root, "public/repositories.json"), JSON.stringify(live));
+    const run = (file, slug) => {
+      const dir = fixtureDir(JSON.stringify({ per_repo: { [slug]: 14 } }), file);
+      const res = spawnSync("bash", [path.join(root, "scripts/gate.sh"), dir], { encoding: "utf-8" });
+      fs.rmSync(dir, { recursive: true, force: true });
+      return res.status;
+    };
+    const left = "neckarshore-websites/grafowerk-website";
+    assert.equal(run("estate-test-scope-history.jsonl", left), 0, "listed, in the history");
+    assert.equal(run("estate-test-scope.json", left), 1, "listed, but in a file about today");
+    assert.equal(run("estate-test-scope-history.jsonl", "neckarshore-ai/example-unlisted"), 1, "not listed");
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
   }
 });
