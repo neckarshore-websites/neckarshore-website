@@ -5,10 +5,9 @@
  * The "Repositories" tile on the homepage does not count repositories. It
  * counts the LENGTH OF A HAND-MAINTAINED LIST, and on 2026-08-12 that list
  * had drifted far enough to be wrong in both directions at once: it carried
- * NINE archived repos (marvin-hq, observatory, four obsidian-* scrapers and
- * three more) and was missing THIRTEEN live ones (kaze, musclecat, vault,
- * social-scrapers, paulus-website, ...). Net effect 34 against a true 38 —
- * the two errors partially cancelled, which is precisely why nobody noticed.
+ * NINE archived repos and was missing THIRTEEN live ones. Net effect 34
+ * against a true 38 — the two errors partially cancelled, which is precisely
+ * why nobody noticed.
  * Nothing caught it; it surfaced because the Founder looked at the tile and
  * asked whether the number was right.
  *
@@ -44,7 +43,7 @@
  *     before. A live repo that is merely NOT YET in the config means the
  *     published set is complete-but-short by the new repo -> publish anyway,
  *     warn, and hand the repo list to the workflow, which files a
- *     dispatch:linus issue. Origin: acceptor-gate (created 2026-09-23) halted
+ *     dispatch:linus issue. Origin: one new repo (created 2026-09-23) halted
  *     the whole pipeline from 09-24 to 09-29 and froze the public number for a
  *     one-line config gap, while the watchdog's daily issue went unread.
  *     RENAMED moved to the warning side (Founder 2026-11-17, question tool,
@@ -56,14 +55,24 @@
  *     page's naming. So a rename now warns and hands `renamed` to the
  *     workflow, which files a dispatch:linus issue. A rename kept ALONGSIDE
  *     its old slug still halts as a duplicate (rule 1).
- *  6. NO NEW DEPENDENCY. Zero-dep Node with fetch, same house style as
+ *  6. NO PRIVATE NAME LEAVES THIS SCRIPT (Founder 2026-12-22, planning#4708).
+ *     The repository is public, and so are its Actions logs and issues. A
+ *     private repo is listed in stats-config by its GitHub number only
+ *     (`privateRepos[].id`) and is printed, warned about and handed to the
+ *     ticket step as `privat:id=<number>` (labelFor). The names are read from
+ *     GitHub at run time and go to ONE place: the resolved list at
+ *     $STATS_CONFIG_RESOLVED, outside the checkout, which the later steps of
+ *     the same job read. Each private name is also registered as a log mask,
+ *     as a second line behind the labels, never instead of them.
+ *     Sets are still compared, not lengths: the number is the identity.
+ *  7. NO NEW DEPENDENCY. Zero-dep Node with fetch, same house style as
  *     scripts/audit-gate.mjs.
  *
- * Usage:  STATS_PAT=... node scripts/check-repo-list.mjs
+ * Usage:  STATS_PAT=... [STATS_CONFIG_RESOLVED=/tmp/x.json] node scripts/check-repo-list.mjs
  * Tests:  node --test tests/unit/check-repo-list.test.mjs   (pure part only)
  */
 
-import { appendFileSync, readFileSync } from "node:fs";
+import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
 
 /**
  * The six company orgs. A personal account is deliberately NOT a member:
@@ -85,7 +94,61 @@ export const ORGS = [
 export const EXCLUDED_NAMES = [".github"];
 
 /**
- * Pure comparison. Both inputs are arrays of `owner/name` strings; `live` is
+ * Pure. The only way a repo is written into anything public. A public repo is
+ * its full_name; a private one is its number. Anything GitHub does not report
+ * as public (`private !== false`) counts as private: unknown never gets named.
+ */
+export function labelFor(meta) {
+  return meta.private === false ? meta.full_name : `privat:id=${meta.id}`;
+}
+
+/**
+ * Pure. The runtime list the later steps read: the old one-list shape, with
+ * names, plus `label` (what may be printed) and `id`. `private` is the LIVE
+ * value, not the flag in the file. NEVER write this into the checkout.
+ */
+export function resolvedConfig({ startDate, entries }) {
+  return {
+    startDate,
+    repos: entries.map(({ entry, meta }) => {
+      const [owner, name] = meta.full_name.split("/");
+      return {
+        id: meta.id,
+        owner,
+        name,
+        label: labelFor(meta),
+        private: meta.private !== false,
+        ...(entry.statsPath ? { statsPath: entry.statsPath } : {}),
+        ...(entry.statsRef ? { statsRef: entry.statsRef } : {}),
+      };
+    }),
+  };
+}
+
+/**
+ * Pure. Names what is wrong with the committed file itself, by row number and
+ * without repeating a name: a private repo listed by name, or a number row that
+ * carries more than a number. Runs in the PR suite, where no token exists.
+ */
+export function namingProblems(config) {
+  const out = [];
+  if (!Array.isArray(config.repos) || config.repos.length === 0) out.push("repos: keine Liste");
+  if (!Array.isArray(config.privateRepos)) out.push("privateRepos: keine Liste");
+  (config.repos ?? []).forEach((r, i) => {
+    if (r.private !== false) out.push(`repos[${i}]: ein privates Repo gehoert mit seiner Nummer in privateRepos`);
+  });
+  const allowed = new Set(["id", "statsPath", "statsRef"]);
+  (config.privateRepos ?? []).forEach((r, i) => {
+    if (!Number.isInteger(r.id) || r.id <= 0) out.push(`privateRepos[${i}]: id ist keine GitHub-Nummer`);
+    if (Object.keys(r).some((k) => !allowed.has(k))) {
+      out.push(`privateRepos[${i}]: nur id, statsPath und statsRef sind erlaubt`);
+    }
+  });
+  return out;
+}
+
+/**
+ * Pure comparison. Both inputs are arrays of labels (labelFor); `live` is
  * what GitHub reports today, `configured` is stats-config resolved through
  * any renames. `archived` lists configured entries GitHub reports as archived.
  */
@@ -126,7 +189,9 @@ export function evaluate({ configured, live, archived = [], renamed = [] }) {
 
 /**
  * Pure. Each entry pairs the slug written in stats-config with the full_name
- * GitHub resolved it to. A different full_name is a rename or an org move.
+ * GitHub resolved it to. A different full_name is a rename or an org move; a
+ * `privat:id=…` label means the repo went private and its row belongs into
+ * privateRepos. Either way the name on the left already stands in the file.
  * Letter case alone is not: GitHub resolves slugs case-insensitively.
  */
 export function findRenames(pairs) {
@@ -139,8 +204,9 @@ function renamedLines(renamed) {
   if (!renamed.length) return [];
   return [
     "",
-    "Umbenannt oder verschoben (GitHub leitet um, die Zahlen stimmen; den Eintrag",
-    "in stats-config auf den neuen Namen AENDERN, nicht einen zweiten anlegen):",
+    "Umbenannt, verschoben oder privat geworden (die Zahlen stimmen; den Eintrag in",
+    "stats-config AENDERN, nicht einen zweiten anlegen; privat:id=... gehoert als",
+    "Nummer in privateRepos):",
     ...renamed.map((r) => `  ~> ${r.from} -> ${r.to}`),
   ];
 }
@@ -228,7 +294,7 @@ async function fetchLive(token) {
       for (const repo of batch) {
         if (repo.archived) continue;
         if (EXCLUDED_NAMES.includes(repo.name)) continue;
-        out.push(repo.full_name);
+        out.push({ id: repo.id, full_name: repo.full_name, private: repo.private });
       }
       if (batch.length < 100) break;
     }
@@ -236,18 +302,35 @@ async function fetchLive(token) {
   return out;
 }
 
-async function resolveConfigured(entries, token) {
-  const resolved = [];
-  const archived = [];
+async function resolveConfigured(config, token) {
+  const entries = [];
   const pairs = [];
-  for (const e of entries) {
+  for (const e of config.repos) {
     // Resolves renames: GitHub answers the old slug with the current full_name.
     const meta = await gh(`/repos/${e.owner}/${e.name}`, token);
-    resolved.push(meta.full_name);
-    pairs.push({ configured: `${e.owner}/${e.name}`, resolved: meta.full_name });
-    if (meta.archived) archived.push(meta.full_name);
+    entries.push({ entry: e, meta });
+    pairs.push({ configured: `${e.owner}/${e.name}`, resolved: labelFor(meta) });
   }
-  return { resolved, archived, renamed: findRenames(pairs) };
+  for (const e of config.privateRepos) {
+    // A number survives renames and org moves, so there is no pair to compare.
+    entries.push({ entry: e, meta: await gh(`/repositories/${e.id}`, token) });
+  }
+  return {
+    entries,
+    resolved: entries.map(({ meta }) => labelFor(meta)),
+    archived: entries.filter(({ meta }) => meta.archived).map(({ meta }) => labelFor(meta)),
+    renamed: findRenames(pairs),
+  };
+}
+
+/** Second line behind the labels: the runner blanks these strings in the log. */
+function maskNames(metas) {
+  if (!process.env.GITHUB_ACTIONS) return;
+  for (const m of metas) {
+    if (m.private === false) continue;
+    console.log(`::add-mask::${m.full_name}`);
+    console.log(`::add-mask::${m.full_name.split("/")[1]}`);
+  }
 }
 
 async function main() {
@@ -262,17 +345,26 @@ async function main() {
   }
 
   const config = JSON.parse(readFileSync(new URL("../stats-config.json", import.meta.url), "utf8"));
-  if (!Array.isArray(config.repos) || config.repos.length === 0) {
-    console.error("FAIL: stats-config.json enthaelt keine repos-Liste.");
+  const naming = namingProblems(config);
+  if (naming.length) {
+    console.error(`FAIL: stats-config.json hat die falsche Form:\n  ${naming.join("\n  ")}`);
     process.exit(1);
   }
 
   const live = await fetchLive(token);
-  const { resolved, archived, renamed } = await resolveConfigured(config.repos, token);
-  const verdict = evaluate({ configured: resolved, live, archived, renamed });
+  maskNames(live);
+  const { entries, resolved, archived, renamed } = await resolveConfigured(config, token);
+  maskNames(entries.map((e) => e.meta));
+  const verdict = evaluate({ configured: resolved, live: live.map(labelFor), archived, renamed });
 
   console.log(report(verdict));
   if (verdict.halt) process.exit(1);
+  if (process.env.STATS_CONFIG_RESOLVED) {
+    writeFileSync(
+      process.env.STATS_CONFIG_RESOLVED,
+      JSON.stringify(resolvedConfig({ startDate: config.startDate, entries }), null, 2) + "\n",
+    );
+  }
   if (!verdict.ok) {
     // Missing and/or renamed only: publish, but make it loud and hand the lists to the workflow.
     if (verdict.missing.length) {
@@ -289,7 +381,7 @@ async function main() {
 
 /**
  * Hands a list to the next workflow step via $GITHUB_OUTPUT
- * (`unconfigured=<owner/name ...>`, `renamed=<old>new ...>`). Outside Actions the
+ * (`unconfigured=<label ...>`, `renamed=<old>label ...>`). Outside Actions the
  * variable is absent and the warning above is the whole signal — that is the
  * local-run case, not a skipped gate: the verdict was still computed and printed.
  */

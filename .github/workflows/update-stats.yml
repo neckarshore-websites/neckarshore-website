@@ -55,14 +55,20 @@ jobs:
       # missing / archived / duplicated HALTS. A live repo that is merely not
       # yet configured publishes with the known set and sets the `unconfigured`
       # output; "Neues Repo melden" below files the issue.
-      # Origin: acceptor-gate froze the public number from 09-24 to 09-29.
+      # Origin: one new repo froze the public number from 09-24 to 09-29.
       # Since 2026-11-17 (Founder, "Warnen + Ticket") a RENAMED entry also
       # publishes: the numbers use the resolved name, only stats-config's name
       # is stale. It sets `renamed`; "Umbenanntes Repo melden" files the issue.
+      #
+      # NO PRIVATE NAME IN PUBLIC (Founder 2026-12-22, planning#4708): stats-config.json lists
+      # private repos by GitHub number only. This step reads their names and writes the full list
+      # to STATS_CONFIG_RESOLVED, outside the checkout; every later step reads that file and prints
+      # a repo's `label`, never its slug. Do not cat that file, and do not copy it into the tree.
       - name: Repo-Liste gegen GitHub pruefen
         id: repoliste
         env:
           STATS_PAT: ${{ secrets.STATS_PAT }}
+          STATS_CONFIG_RESOLVED: ${{ runner.temp }}/stats-config.resolved.json
         run: node scripts/check-repo-list.mjs
 
       # Commit-Aktivitaet fuer /commits. Laeuft NACH dem Listen-Gate (eine falsche Liste
@@ -73,6 +79,7 @@ jobs:
       - name: Commit-Aktivitaet erheben
         env:
           STATS_PAT: ${{ secrets.STATS_PAT }}
+          STATS_CONFIG_RESOLVED: ${{ runner.temp }}/stats-config.resolved.json
         run: node scripts/fetch-commit-activity.mjs
 
       - name: Install cloc
@@ -81,10 +88,11 @@ jobs:
       - name: Collect stats
         env:
           STATS_PAT: ${{ secrets.STATS_PAT }}
+          STATS_CONFIG_RESOLVED: ${{ runner.temp }}/stats-config.resolved.json
         run: |
           set -euo pipefail
 
-          CONFIG=$(cat stats-config.json)
+          CONFIG=$(cat "$STATS_CONFIG_RESOLVED")
           START_DATE=$(echo "$CONFIG" | jq -r '.startDate')
           REPO_COUNT=$(echo "$CONFIG" | jq '.repos | length')
 
@@ -107,8 +115,9 @@ jobs:
             NAME=$(echo "$CONFIG" | jq -r ".repos[$i].name")
             PRIVATE=$(echo "$CONFIG" | jq -r ".repos[$i].private")
             REPO="${OWNER}/${NAME}"
+            LABEL=$(echo "$CONFIG" | jq -r ".repos[$i].label")   # the only form that may be printed
 
-            echo "--- Processing ${REPO} ---"
+            echo "--- Processing ${LABEL} ---"
 
             # Clone (shallow) for LoC count
             CLONE_URL="https://github.com/${REPO}.git"
@@ -116,7 +125,7 @@ jobs:
               CLONE_URL="https://x-access-token:${STATS_PAT}@github.com/${REPO}.git"
             fi
             git clone --depth 1 --quiet "$CLONE_URL" "/tmp/repos/${NAME}" 2>/dev/null || {
-              echo "  WARN: clone failed for ${REPO}, skipping LoC"
+              echo "  WARN: clone failed for ${LABEL}, skipping LoC"
             }
 
             if [ -d "/tmp/repos/${NAME}" ]; then
@@ -135,7 +144,7 @@ jobs:
               | jq '[.[].contributions] | add // 0' 2>/dev/null || echo 0)
             echo "  Commits: ${COMMITS}"
             if [ "${COMMITS}" -eq 0 ]; then
-              echo "  WARN: ${REPO} returned 0 commits — repo renamed/moved (stale stats-config.json) or token lacks access?"
+              echo "  WARN: ${LABEL} returned 0 commits — repo renamed/moved (stale stats-config.json) or token lacks access?"
             fi
             TOTAL_COMMITS=$((TOTAL_COMMITS + COMMITS))
 
@@ -162,7 +171,7 @@ jobs:
                 -o "/tmp/stats/${OWNER}__${NAME}.json" 2>/dev/null; then
                 echo "  Stats: fetched ${STATS_PATH}${STATS_REF:+ @ref=$STATS_REF}"
               else
-                echo "  WARN: ${REPO} statsPath ${STATS_PATH}${STATS_REF:+ @ref=$STATS_REF} fetch failed — counts as a missing producer"
+                echo "  WARN: ${LABEL} statsPath ${STATS_PATH}${STATS_REF:+ @ref=$STATS_REF} fetch failed — counts as a missing producer"
               fi
             fi
 
@@ -203,7 +212,7 @@ jobs:
           # total = max(live+seed sum, audited_floor.total) — the tile shows the exact audited
           # estate figure while per-repo pipeline coverage catches up; self-retiring once the
           # organic sum passes it (aggregate-test-scope.sh emits `applied` provenance).
-          TEST_SCOPE=$(bash scripts/aggregate-test-scope.sh stats-config.json /tmp/stats estate-test-scope-seed.json)
+          TEST_SCOPE=$(bash scripts/aggregate-test-scope.sh "$STATS_CONFIG_RESOLVED" /tmp/stats estate-test-scope-seed.json)
 
           # Apply the disclosure allow-list at the SOURCE (#525 → Pass-2a disclosure-config wiring).
           # The aggregator keeps real owner/name slugs so its live-wins-by-slug dedup works; here the
@@ -298,7 +307,7 @@ jobs:
           # script ALWAYS exits 0 (guardrail #244 — the publish must not abort) and NEVER touches the
           # served artifact; it reads the same /tmp/stats dir the aggregator consumed. Pure classifier
           # is unit-gated (tests/unit/check-stats-staleness.test.mjs).
-          node scripts/check-stats-staleness.mjs stats-config.json /tmp/stats 14 "$NOW" || true
+          node scripts/check-stats-staleness.mjs "$STATS_CONFIG_RESOLVED" /tmp/stats 14 "$NOW" || true
 
           # Last-known-good floor: if the rollup totally collapses to 0 (an infra/token failure,
           # not a real "estate has 0 tests"), keep the previously published numbers + artifact
@@ -429,8 +438,10 @@ jobs:
             for r in ${UNCONFIGURED}; do echo "- \`${r}\`"; done
             echo ""
             echo "Die Statistik wurde trotzdem veroeffentlicht, mit der bekannten Liste — die Repo-Zahl"
-            echo "liegt bis zur Aufnahme entsprechend zu niedrig. Aufnehmen wie die Geschwister derselben"
-            echo "Klasse (privat/oeffentlich, \`statsPath\` nur mit eigenem Produzenten)."
+            echo "liegt bis zur Aufnahme entsprechend zu niedrig. Oeffentliche Repos mit Namen in \`repos\`,"
+            echo "private NUR mit der Nummer in \`privateRepos\` (\`statsPath\` nur mit eigenem Produzenten)."
+            echo "Den Namen hinter einer Nummer zeigt \`gh api repositories/<nummer> --jq .full_name\`,"
+            echo "nur mit Zugriff. Er gehoert nicht in diesen Vorgang: das Repo ist oeffentlich."
             echo ""
             echo "Lauf: ${RUN_URL}"
           } > /tmp/neues-repo.md
@@ -455,6 +466,9 @@ jobs:
             echo "**Eintraege in \`stats-config.json\` mit altem Namen.**"
             echo ""
             for r in ${RENAMED}; do echo "- \`${r%%>*}\` heisst jetzt \`${r#*>}\`"; done
+            echo ""
+            echo "Steht rechts eine Nummer (\`privat:id=...\`), ist das Repo privat geworden: die Zeile aus"
+            echo "\`repos\` nehmen und die Nummer in \`privateRepos\` eintragen."
             echo ""
             echo "Die Statistik wurde trotzdem veroeffentlicht; GitHub leitet den alten Namen um, die"
             echo "Zahlen stimmen. Den Eintrag in stats-config AENDERN (owner/name), nicht einen zweiten"

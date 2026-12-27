@@ -185,7 +185,8 @@ test("(b) a history file leaking a RAW private slug in per_repo fails the leak g
     fs.writeFileSync(path.join(dir, "estate-test-scope-history.jsonl"), JSON.stringify(row) + "\n");
     const res = runGate(dir);
     assert.equal(res.status, 1, "a raw private slug in a served history file must fail the gate");
-    assert.match(res.stderr, /omnopsis-ai\/omnopsis-backend/, "the offending slug is reported");
+    assert.match(res.stderr, /estate-test-scope-history\.jsonl:1/, "file and line are reported");
+    assert.doesNotMatch(res.stderr, /omnopsis-backend/, "the slug is not repeated: the log is public");
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }

@@ -43,8 +43,12 @@ const inventory = readJson("public/repositories.json");
 const stats = readJson("public/stats.json");
 
 const problems = [];
-const configTotal = Array.isArray(config.repos) ? config.repos.length : NaN;
-if (!isCount(configTotal)) problems.push("stats-config.json has no repos list");
+// Public repos by name plus private repos by number (planning#4708): both count.
+const configTotal =
+  Array.isArray(config.repos) && Array.isArray(config.privateRepos)
+    ? config.repos.length + config.privateRepos.length
+    : NaN;
+if (!isCount(configTotal)) problems.push("stats-config.json needs a repos list and a privateRepos list");
 if (!Array.isArray(inventory.repos) || !isCount(inventory.privateCount)) {
   problems.push("public/repositories.json needs a repos list and an integer privateCount");
 }

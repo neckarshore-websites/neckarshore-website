@@ -38,6 +38,11 @@
 #   A seed row's `audited_sha` (Durchstich SHA that produced its total, or null) is PROPAGATED into
 #   the rollup; the seed's `sha_note` (internal provenance) is NOT. Un-audited rows stay null.
 #
+# Public log (planning#4708, Founder 2026-12-22): a config row may carry `label`, the only form in
+#   which it is printed ("privat:id=<number>" for a private repo). The unstamped WARN prints a count;
+#   the names go through unstamped[] and the withhold step. A seed row may carry `id` instead of
+#   `repo`; it is matched to the config row with that number.
+#
 # SHA-stamp coverage (Test Charter — the estate count is auditable, SHA-stamped):
 #   The output carries `unstamped[]` = merged rows with audited_sha:null (pre-withhold = the TRUE
 #   audit signal), and the script emits a stderr WARN listing them. Fail-OPEN: the warn NEVER
@@ -65,13 +70,13 @@ UNMIGRATED_FILE=$(mktemp)
 DECLARED_FILE=$(mktemp)
 trap 'rm -f "$PER_REPO_FILE" "$MISSING_FILE" "$LIVE_SLUG_FILE" "$MISMATCH_FILE" "$RED_FILE" "$UNMIGRATED_FILE" "$DECLARED_FILE"' EXIT
 
-while IFS=$'\t' read -r OWNER NAME SLUG; do
+while IFS=$'\t' read -r OWNER NAME SLUG LABEL; do
   FILE="${STATS_DIR}/${OWNER}__${NAME}.json"
 
   # Valid iff the file exists AND carries a numeric .tests.total (works for both the old
   # {tests:{total}} shape and the new {tests:{total,byType}} contract shape).
   if [ ! -f "$FILE" ] || ! jq -e '.tests.total | numbers' "$FILE" >/dev/null 2>&1; then
-    echo "WARN: ${SLUG} — stats.json absent or unparseable (no numeric .tests.total); contributing 0" >&2
+    echo "WARN: ${LABEL} — stats.json absent or unparseable (no numeric .tests.total); contributing 0" >&2
     printf '%s\n' "$SLUG" >> "$MISSING_FILE"
     continue
   fi
@@ -93,8 +98,8 @@ while IFS=$'\t' read -r OWNER NAME SLUG; do
   # literal `true` is red; an absent field is the pre-contract shape and stays green (fail-soft).
   if jq -e '.red == true' "$FILE" >/dev/null 2>&1; then
     # red_detail is NOT printed: it can name a private repo's failing test, and the Actions log of
-    # this public repo is readable by anyone. The slug is printed, as the missing WARN already does.
-    echo "WARN: ${SLUG} — stats.json says red:true; contributing 0" >&2
+    # this public repo is readable by anyone. The label is printed, as in the missing WARN above.
+    echo "WARN: ${LABEL} — stats.json says red:true; contributing 0" >&2
     printf '%s\n' "$SLUG" >> "$RED_FILE"
     continue
   fi
@@ -120,7 +125,7 @@ while IFS=$'\t' read -r OWNER NAME SLUG; do
     endpoints: (.endpoints // 0)
   }' "$FILE" >> "$PER_REPO_FILE"
 
-done < <(jq -r '.repos[] | select(.statsPath != null) | [.owner, .name, (.owner + "/" + .name)] | @tsv' "$CONFIG")
+done < <(jq -r '.repos[] | select(.statsPath != null) | [.owner, .name, (.owner + "/" + .name), (.label // (.owner + "/" + .name))] | @tsv' "$CONFIG")
 
 MISSING_JSON=$(sort "$MISSING_FILE" | jq -R . | jq -s .)
 RED_JSON=$(sort "$RED_FILE" | jq -R . | jq -s -c .)
@@ -159,8 +164,13 @@ if [ -n "$SEED" ]; then
   # A seed row that a Lenin Durchstich covered carries its SHA here → it reaches the rollup. An
   # un-audited row stays null (do NOT invent SHAs). sha_note is INTERNAL provenance, never copied
   # into the rollup. A PRIVATE repo's SHA is nulled downstream by withhold-private-repos.sh.
-  SEED_JSON=$(jq -c --argjson live "$LIVE_SLUGS" '
-    [ .repos[]
+  # A seed row with `id` gets its slug from the config row of the same number, so live-wins matches
+  # it like any other. No such config row → "id:<number>", which the withhold step turns into
+  # "privates Repo": still counted, never named.
+  SEED_JSON=$(jq -c --argjson live "$LIVE_SLUGS" --slurpfile cfg "$CONFIG" '
+    ([$cfg[0].repos[] | select(.id != null) | {key: (.id | tostring), value: (.owner + "/" + .name)}] | from_entries) as $byId
+    | [ .repos[]
+      | (if .repo == null then .repo = ($byId[.id | tostring] // "id:\(.id)") else . end)
       | select((.repo as $r | $live | index($r)) | not)
       | { repo: .repo, audited_sha: (.audited_sha // null), total: (.total // 0), byType: {}, lenses: {}, endpoints: 0, seeded: true } ]
   ' "$SEED")
@@ -230,15 +240,13 @@ OUT=$(jq -s -S \
 # Fail-OPEN by design — NEVER exit non-zero; the estate count must keep publishing (guardrail #244).
 UNSTAMPED_N=$(printf '%s' "$OUT" | jq '.unstamped | length' 2>/dev/null || echo 0)
 if [ "${UNSTAMPED_N:-0}" -gt 0 ] 2>/dev/null; then
-  UNSTAMPED_LIST=$(printf '%s' "$OUT" | jq -r '.unstamped | join(", ")' 2>/dev/null || echo "?")
-  echo "WARN: ${UNSTAMPED_N} merged row(s) carry audited_sha:null (un-stamped): ${UNSTAMPED_LIST}" >&2
+  # Count only: this runs BEFORE the withhold step, so the slugs are still raw here. The workflow
+  # prints the list from the withheld object right after (planning#4708).
+  echo "WARN: ${UNSTAMPED_N} merged row(s) carry audited_sha:null (un-stamped) — see unstamped[]" >&2
 fi
 
 # --- slug-mismatch warn: count only; the pairs live in slug_mismatch[] (mapped by the withhold,
-# named in the job summary). This is tidiness, NOT a privacy guarantee: the Actions log is not a
-# guarded surface — update-stats.yml already prints every config slug ("--- Processing ${REPO} ---"),
-# the same exposure as the public git source of stats-config.json (Founder decision 2026-07-01).
-# Fail-OPEN, like the unstamped warn.
+# named in the job summary). Fail-OPEN, like the unstamped warn.
 MISMATCH_N=$(printf '%s' "$SLUG_MISMATCH_JSON" | jq 'length' 2>/dev/null || echo 0)
 if [ "${MISMATCH_N:-0}" -gt 0 ] 2>/dev/null; then
   echo "WARN: ${MISMATCH_N} live producer(s) emit a .repo that differs from their config slug — see slug_mismatch[] (live-wins matched on the config slug)" >&2

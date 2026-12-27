@@ -9,11 +9,14 @@ import { fileURLToPath } from "node:url";
 
 const check = join(dirname(fileURLToPath(import.meta.url)), "../../scripts/check-repo-inventory.mjs");
 
-function fixture({ config = 3, publicRepos = 1, privateCount = 2, tile = 3, skip = [] } = {}) {
+function fixture({ config = 3, privateRows = 2, publicRepos = 1, privateCount = 2, tile = 3, skip = [] } = {}) {
   const root = mkdtempSync(join(tmpdir(), "repo-inventory-"));
   mkdirSync(join(root, "public"));
   const files = {
-    "stats-config.json": { repos: Array.from({ length: config }, (_, i) => ({ name: `r${i}` })) },
+    "stats-config.json": {
+      repos: Array.from({ length: config - privateRows }, (_, i) => ({ name: `r${i}` })),
+      privateRepos: Array.from({ length: privateRows }, (_, i) => ({ id: i + 1 })),
+    },
     "public/repositories.json": {
       privateCount,
       repos: Array.from({ length: publicRepos }, (_, i) => ({ name: `p${i}`, visibility: "public" })),
@@ -61,4 +64,12 @@ test("fails closed on a non-integer privateCount", () => {
   const r = run(fixture({ privateCount: "2" }));
   assert.equal(r.status, 1);
   assert.match(r.stderr, /integer privateCount/);
+});
+
+test("fails closed without the privateRepos list (it would count public repos only)", () => {
+  const root = fixture();
+  writeFileSync(join(root, "stats-config.json"), JSON.stringify({ repos: [{ name: "r0" }] }));
+  const r = run(root);
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /privateRepos list/);
 });

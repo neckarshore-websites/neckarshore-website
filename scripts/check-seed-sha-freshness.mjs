@@ -211,12 +211,22 @@ export function formatVerdict(v) {
 
 /* ------------------------------- CLI-Mantel ------------------------------- */
 
+/** What may be printed: a row by number stays a number, the log and summary are public (planning#4708). */
+export function seedLabel(row) {
+  return row.repo ?? `privat:id=${row.id}`;
+}
+
+/** GitHub answers the number of a repository like its name. */
+export function apiPath(row) {
+  return row.repo ? `repos/${row.repo}` : `repositories/${row.id}`;
+}
+
 /** Holt Abstand + Commit-Datum für ein SHA. Trennt "nicht erreichbar" sauber von "0 Commits". */
-async function measure(repo, sha, token) {
+async function measure(path, sha, token) {
   const headers = { Accept: "application/vnd.github+json", "User-Agent": "seed-sha-watchdog" };
   if (token) headers.Authorization = `Bearer ${token}`;
   try {
-    const res = await fetch(`https://api.github.com/repos/${repo}/compare/${sha}...HEAD`, { headers });
+    const res = await fetch(`https://api.github.com/${path}/compare/${sha}...HEAD`, { headers });
     if (!res.ok) return { aheadBy: null, behindBy: null, shaDateISO: null, error: `GitHub-API ${res.status}` };
     const j = await res.json();
     // `ahead_by` aus Sicht des Vergleichs-Kopfes = wie viele Commits main dem SHA voraus ist.
@@ -247,11 +257,11 @@ async function main() {
   const rows = [];
   for (const r of seed.repos ?? []) {
     if (!r.audited_sha) {
-      rows.push({ repo: r.repo, audited_sha: null, aheadBy: null, behindBy: null, shaDateISO: null });
+      rows.push({ repo: seedLabel(r), audited_sha: null, aheadBy: null, behindBy: null, shaDateISO: null });
       continue;
     }
-    const m = await measure(r.repo, r.audited_sha, token);
-    rows.push({ repo: r.repo, audited_sha: r.audited_sha, ...m });
+    const m = await measure(apiPath(r), r.audited_sha, token);
+    rows.push({ repo: seedLabel(r), audited_sha: r.audited_sha, ...m });
   }
 
   const v = classifySeedFreshness(rows, Date.now(), {
