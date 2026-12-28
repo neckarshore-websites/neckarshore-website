@@ -1,17 +1,17 @@
 {
-  "days": 280,
-  "commits": 15424,
-  "tests": 9006,
+  "days": 281,
+  "commits": 15472,
+  "tests": 9127,
   "endpoints": 96,
-  "linesOfCode": 1840804,
+  "linesOfCode": 1844094,
   "repos": 52,
   "testScope": {
-    "total": 9006,
+    "total": 9127,
     "byType": {
-      "e2e": 1266,
-      "integration": 2450,
+      "e2e": 1277,
+      "integration": 2536,
       "smoke": 1,
-      "unit": 5130
+      "unit": 5154
     },
     "untyped_total": 159,
     "declared": {
@@ -39,5 +39,5 @@
     "floor": true,
     "audited_floor": null
   },
-  "updatedAt": "2026-12-27T10:53:26Z"
+  "updatedAt": "2026-12-28T12:44:33Z"
 }
