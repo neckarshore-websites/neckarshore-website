@@ -23,12 +23,15 @@ permissions:
 jobs:
   update-stats:
     runs-on: ubuntu-latest
-    # Job-scoped write — this job commits public/stats.json + the two rollups
-    # back to main. The actual push authenticates via secrets.STATS_PAT (set on
-    # checkout); contents:write is kept here as the correct least-privilege
-    # scope for a commit-and-push job (#89/#96/#97 pipeline — do NOT downgrade).
+    # The deploy key for main lives in the environment `main-push`, which admits only the branch
+    # main. A manual run on another branch therefore gets no key: it computes everything and
+    # publishes nothing, which is how a change to this workflow is tried out before its merge.
+    environment: ${{ github.ref == 'refs/heads/main' && 'main-push' || '' }}
+    # The job token only reads the code. The push to main goes over the deploy key
+    # (scripts/push-main.sh), reading the estate over the app (.github/actions/estate-read-tokens).
+    # Planning #4961.
     permissions:
-      contents: write
+      contents: read
       # issues: write NUR fuer den Meldeschritt am Ende dieses Jobs. Ohne diese Zeile scheitert
       # `gh issue create` mit 403 — und zwar GENAU DANN, wenn der Job ohnehin schon rot ist, also
       # in dem Moment, in dem die Meldung gebraucht wird. Ein Melder, der nur im Fehlerfall
@@ -37,11 +40,18 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          token: ${{ secrets.STATS_PAT }}
+          persist-credentials: false   # nothing below pushes with the job token
+
+      - name: Lese-Token je Organisation holen
+        id: estate
+        uses: ./.github/actions/estate-read-tokens
+        with:
+          client-id: ${{ vars.STATS_APP_CLIENT_ID }}
+          private-key: ${{ secrets.STATS_APP_PRIVATE_KEY }}
 
       # Membership gate for stats-config.json. It runs HERE and not in the PR
       # test job for one reason: it needs cross-org read access, and the only
-      # place STATS_PAT exists is this workflow. In the PR job the honest
+      # place the app's tokens exist is this workflow. In the PR job the honest
       # options would be "permanently red" or "skip when the secret is
       # missing" — and the second reports green for a check that never ran
       # (backlog #448: vacuity guards must be CODE, not prose).
@@ -67,18 +77,18 @@ jobs:
       - name: Repo-Liste gegen GitHub pruefen
         id: repoliste
         env:
-          STATS_PAT: ${{ secrets.STATS_PAT }}
+          STATS_TOKENS: ${{ steps.estate.outputs.tokens }}
           STATS_CONFIG_RESOLVED: ${{ runner.temp }}/stats-config.resolved.json
         run: node scripts/check-repo-list.mjs
 
       # Commit-Aktivitaet fuer /commits. Laeuft NACH dem Listen-Gate (eine falsche Liste
-      # macht auch diese Zeitleiste falsch) und braucht denselben STATS_PAT, weil sonst die
+      # macht auch diese Zeitleiste falsch) und braucht dieselben Lese-Token, weil sonst die
       # privaten Repos unsichtbar waeren und die Kurve still zu flach liefe.
       # FAIL-SOFT im Gegensatz zum Gate darueber: ein Repo, dessen Statistik GitHub gerade
       # neu berechnet (202), zaehlt als unvollstaendig und wird auf der Seite ausgewiesen.
       - name: Commit-Aktivitaet erheben
         env:
-          STATS_PAT: ${{ secrets.STATS_PAT }}
+          STATS_TOKENS: ${{ steps.estate.outputs.tokens }}
           STATS_CONFIG_RESOLVED: ${{ runner.temp }}/stats-config.resolved.json
         run: node scripts/fetch-commit-activity.mjs
 
@@ -87,7 +97,7 @@ jobs:
 
       - name: Collect stats
         env:
-          STATS_PAT: ${{ secrets.STATS_PAT }}
+          STATS_TOKENS: ${{ steps.estate.outputs.tokens }}
           STATS_CONFIG_RESOLVED: ${{ runner.temp }}/stats-config.resolved.json
         run: |
           set -euo pipefail
@@ -119,10 +129,14 @@ jobs:
 
             echo "--- Processing ${LABEL} ---"
 
+            # The token of this repo's own organisation; another one cannot see it.
+            # -e with the step's `set -e` stops the job if the owner has none.
+            TOKEN=$(jq -rne --arg o "$OWNER" 'env.STATS_TOKENS | fromjson | .[$o] // empty')
+
             # Clone (shallow) for LoC count
             CLONE_URL="https://github.com/${REPO}.git"
             if [ "$PRIVATE" = "true" ]; then
-              CLONE_URL="https://x-access-token:${STATS_PAT}@github.com/${REPO}.git"
+              CLONE_URL="https://x-access-token:${TOKEN}@github.com/${REPO}.git"
             fi
             git clone --depth 1 --quiet "$CLONE_URL" "/tmp/repos/${NAME}" 2>/dev/null || {
               echo "  WARN: clone failed for ${LABEL}, skipping LoC"
@@ -138,7 +152,7 @@ jobs:
             # -L follows the 301 a renamed/org-moved repo returns; without it the
             # body is empty and the repo silently counts as 0 commits.
             COMMITS=$(curl -sfL \
-              -H "Authorization: Bearer ${STATS_PAT}" \
+              -H "Authorization: Bearer ${TOKEN}" \
               -H "Accept: application/vnd.github.v3+json" \
               "https://api.github.com/repos/${REPO}/contributors?per_page=100&anon=true" \
               | jq '[.[].contributions] | add // 0' 2>/dev/null || echo 0)
@@ -165,7 +179,7 @@ jobs:
               STATS_URL="https://api.github.com/repos/${REPO}/contents/${STATS_PATH}"
               [ -n "$STATS_REF" ] && STATS_URL="${STATS_URL}?ref=${STATS_REF}"
               if curl -sfL \
-                -H "Authorization: Bearer ${STATS_PAT}" \
+                -H "Authorization: Bearer ${TOKEN}" \
                 -H "Accept: application/vnd.github.v3.raw" \
                 "$STATS_URL" \
                 -o "/tmp/stats/${OWNER}__${NAME}.json" 2>/dev/null; then
@@ -185,7 +199,7 @@ jobs:
             # which is only for clone auth and can be stale). Fail-safe: a failed/empty fetch
             # has .private != "false" → counted private, name withheld (never a named leak).
             META=$(curl -sfL \
-              -H "Authorization: Bearer ${STATS_PAT}" \
+              -H "Authorization: Bearer ${TOKEN}" \
               -H "Accept: application/vnd.github+json" \
               "https://api.github.com/repos/${REPO}" 2>/dev/null || echo '{}')
             if [ "$(echo "$META" | jq -r '.private')" = "false" ]; then
@@ -407,7 +421,10 @@ jobs:
         run: node scripts/check-repo-inventory.mjs
 
       - name: Commit and push
+        env:
+          DEPLOY_KEY: ${{ secrets.MAIN_PUSH_DEPLOY_KEY }}
         run: |
+          set -euo pipefail
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add public/stats.json public/estate-test-scope.json public/repositories.json public/estate-test-scope-history.jsonl public/commit-activity.json
@@ -415,7 +432,11 @@ jobs:
             echo "No changes to stats — skipping commit"
           else
             git commit -m "chore: update daily stats"
-            git push
+            if [ "$GITHUB_REF" = "refs/heads/main" ]; then
+              bash scripts/push-main.sh
+            else
+              echo "Probelauf auf ${GITHUB_REF_NAME}: alles berechnet, nichts veroeffentlicht."
+            fi
           fi
 
       # --- Noch nicht gelistetes Repo: veroeffentlicht, aber gemeldet --------------------------
@@ -520,14 +541,15 @@ jobs:
           Welcher Schritt gescheitert ist, steht im verlinkten Protokoll. Haeufige Ursachen aus der
           Vergangenheit: eine Zeile in \`stats-config.json\`, die auf ein umbenanntes, archiviertes oder
           privat gewordenes Repo zeigt (das Listen-Tor haelt dann bewusst an, bevor falsche Zahlen
-          veroeffentlicht werden), oder ein abgelaufener \`STATS_PAT\`.
+          veroeffentlicht werden), oder ein fehlender Zugang
+          (App \`neckarshore-stats-reader\` zum Lesen, Deploy-Key in \`main-push\` zum Schreiben).
 
           Solange dieser Vorgang offen ist, kommentieren beide Melder hier hinein, statt neue Vorgaenge
           anzulegen. Schliessen, wenn wieder gruen — der Waechter meldet sich von selbst erneut.
           TXT
           # DER MELDER DARF NICHT AM CHECKOUT HAENGEN (planning #3022). Am 2026-10-02 bis 10-04 scheiterte
-          # der Checkout (abgelaufener STATS_PAT), und dieser Schritt starb mit exit 127, weil das Skript
-          # aus genau dem Baum kommt, der fehlte. Fehlt es, wird es mit dem Job-Token (nicht STATS_PAT)
+          # der Checkout (abgelaufenes persoenliches Token), und dieser Schritt starb mit exit 127, weil das Skript
+          # aus genau dem Baum kommt, der fehlte. Fehlt es, wird es mit dem Job-Token
           # ueber die API am Lauf-SHA geholt — dieselbe Datei, nur ohne Checkout.
           MELDER=scripts/report-stats-outage.sh
           if [ ! -f "$MELDER" ]; then

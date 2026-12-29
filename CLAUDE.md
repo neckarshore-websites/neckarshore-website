@@ -187,6 +187,21 @@ decision of 2026-07-01 ("accept + document"), which accepted private names in th
   comments. Do not write the name of an unreleased private repo into a file, a pull request or an
   issue here. Old commits, logs and issues keep the names (accepted, no history rewrite).
 
+## Stats Pipeline — Access (planning#4961)
+
+`update-stats.yml` and `seed-sha-watchdog.yml` use no personal token.
+
+- **Reading the estate:** the GitHub App `neckarshore-stats-reader` (Contents and Metadata, read). One
+  token per organisation and run, built by `.github/actions/estate-read-tokens`, passed on as
+  `STATS_TOKENS`. A script asks `scripts/estate-tokens.mjs` for the token of a repo's owner; a token
+  of another organisation answers 404 for a private repo.
+- **Writing to `main`:** `scripts/push-main.sh` with the deploy key in the environment `main-push`,
+  which admits only `main`.
+- **Trying a change out:** `gh workflow run update-stats.yml --ref <branch>` computes everything and
+  publishes nothing. It can still comment on the open issues for new or renamed repositories.
+- **A seventh organisation** needs three places: the app's installation, the action, `ORGS` in
+  `check-repo-list.mjs`. A unit test holds the last two together.
+
 ## SEO — Structured Data (JSON-LD)
 
 > **Important:** Render JSON-LD via a **native HTML `<script type="application/ld+json">` tag**, NOT via `next/script`.

@@ -21,9 +21,9 @@
  *     naive repair adds the new name and keeps the old one — length 38, but
  *     37 distinct repos with one counted twice. Set equality on the RESOLVED
  *     full_name catches that; `.repos.length === 38` never can.
- *  2. FAIL CLOSED, AND NEVER SKIP ON A MISSING TOKEN. This needs a cross-org
- *     PAT, which is why it runs inside update-stats.yml (where STATS_PAT
- *     already lives) and NOT in the PR test job, where the only honest
+ *  2. FAIL CLOSED, AND NEVER SKIP ON A MISSING TOKEN. This needs read access
+ *     to all six orgs, which is why it runs inside update-stats.yml (where the
+ *     app's tokens exist) and NOT in the PR test job, where the only honest
  *     options would be "always red" or "skip when the secret is absent". The
  *     second is a false green and is exactly what backlog #448 ("vacuity
  *     guards must be CODE, not prose") forbids. No token, no network, no
@@ -68,11 +68,13 @@
  *  7. NO NEW DEPENDENCY. Zero-dep Node with fetch, same house style as
  *     scripts/audit-gate.mjs.
  *
- * Usage:  STATS_PAT=... [STATS_CONFIG_RESOLVED=/tmp/x.json] node scripts/check-repo-list.mjs
+ * Usage:  STATS_TOKENS='{"<org>":"<token>",...}' [STATS_CONFIG_RESOLVED=/tmp/x.json] node scripts/check-repo-list.mjs
  * Tests:  node --test tests/unit/check-repo-list.test.mjs   (pure part only)
  */
 
 import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
+
+import { parseTokens, tokenFor } from "./estate-tokens.mjs";
 
 /**
  * The six company orgs. A personal account is deliberately NOT a member:
@@ -285,16 +287,22 @@ async function gh(path, token) {
   return res.json();
 }
 
-async function fetchLive(token) {
+/** Every repo of the six orgs, archived and meta repos included. */
+async function fetchAll(tokens) {
   const out = [];
   for (const org of ORGS) {
+    const token = tokenFor(tokens, org);
     for (let page = 1; ; page++) {
       const batch = await gh(`/orgs/${org}/repos?per_page=100&page=${page}&type=all`, token);
       if (!Array.isArray(batch)) throw new Error(`Unerwartete Antwort fuer ${org}`);
       for (const repo of batch) {
-        if (repo.archived) continue;
-        if (EXCLUDED_NAMES.includes(repo.name)) continue;
-        out.push({ id: repo.id, full_name: repo.full_name, private: repo.private });
+        out.push({
+          id: repo.id,
+          name: repo.name,
+          full_name: repo.full_name,
+          private: repo.private,
+          archived: repo.archived,
+        });
       }
       if (batch.length < 100) break;
     }
@@ -302,18 +310,40 @@ async function fetchLive(token) {
   return out;
 }
 
-async function resolveConfigured(config, token) {
+/** Pure. The membership rule (design rule 3) applied to everything the orgs hold. */
+export function liveSet(all) {
+  return all.filter((r) => !r.archived && !EXCLUDED_NAMES.includes(r.name));
+}
+
+/**
+ * Pure. A number does not say which org it belongs to, and a token reads one org only. So a private
+ * repo is found in the list of all repos instead of being asked for by number. Archived ones are in
+ * that list, which keeps "archived" its own verdict. A number that is nowhere was deleted, left the
+ * six orgs or is out of the app's sight: halt, as the 404 did before.
+ */
+export function findByNumber(all, id) {
+  const meta = all.find((r) => r.id === id);
+  if (!meta) {
+    throw new Error(
+      `privat:id=${id} steht in stats-config, aber in keiner der sechs Orgs ` +
+        "(geloescht, verschoben, oder die App sieht das Repo nicht)",
+    );
+  }
+  return meta;
+}
+
+async function resolveConfigured(config, all, tokens) {
   const entries = [];
   const pairs = [];
   for (const e of config.repos) {
     // Resolves renames: GitHub answers the old slug with the current full_name.
-    const meta = await gh(`/repos/${e.owner}/${e.name}`, token);
+    const meta = await gh(`/repos/${e.owner}/${e.name}`, tokenFor(tokens, e.owner));
     entries.push({ entry: e, meta });
     pairs.push({ configured: `${e.owner}/${e.name}`, resolved: labelFor(meta) });
   }
   for (const e of config.privateRepos) {
     // A number survives renames and org moves, so there is no pair to compare.
-    entries.push({ entry: e, meta: await gh(`/repositories/${e.id}`, token) });
+    entries.push({ entry: e, meta: findByNumber(all, e.id) });
   }
   return {
     entries,
@@ -344,10 +374,12 @@ function maskNames(metas) {
 }
 
 async function main() {
-  const token = process.env.STATS_PAT;
-  if (!token) {
+  let tokens;
+  try {
+    tokens = parseTokens(process.env.STATS_TOKENS, ORGS);
+  } catch (err) {
     console.error(
-      "FAIL: STATS_PAT fehlt. Dieses Gate braucht org-uebergreifenden Lesezugriff und\n" +
+      `FAIL: ${err.message}. Dieses Gate braucht Lesezugriff auf alle sechs Orgs und\n` +
         "darf NICHT stillschweigend uebersprungen werden — ein uebersprungenes Gate\n" +
         "meldet gruen und behauptet damit etwas, das es nicht geprueft hat.",
     );
@@ -361,9 +393,10 @@ async function main() {
     process.exit(1);
   }
 
-  const live = await fetchLive(token);
-  maskNames(live);
-  const { entries, resolved, archived, renamed } = await resolveConfigured(config, token);
+  const all = await fetchAll(tokens);
+  maskNames(all);
+  const live = liveSet(all);
+  const { entries, resolved, archived, renamed } = await resolveConfigured(config, all, tokens);
   const verdict = evaluate({ configured: resolved, live: live.map(labelFor), archived, renamed });
 
   console.log(report(verdict));

@@ -1,0 +1,103 @@
+name: Estate read tokens
+description: One short-lived read token per organisation, as a JSON map for the scripts that read the estate.
+
+# WHAT THIS REPLACES: the personal token STATS_PAT, which could write to every repository of the
+# estate, stood as a secret in a public repository and expired on a date somebody had to remember
+# (it stopped this pipeline on 2026-10-02). Planning #4961, work order of 2026-07-03.
+#
+# THE APP: neckarshore-stats-reader, owned by GmanFooFoo, installed on the six organisations below
+# with "All repositories", so a new repository is seen without anybody touching the app.
+# Permissions: Contents read, Metadata read. It can write nowhere.
+# Nothing to renew: every token is issued per run, lives one hour and is revoked when the job ends.
+# The private key does not expire; it is the secret STATS_APP_PRIVATE_KEY. Owner: Linus.
+#
+# ONE TOKEN PER ORGANISATION is GitHub's rule, not a choice: an installation token only reaches the
+# account it was issued for. The list is the membership rule of scripts/check-repo-list.mjs (ORGS);
+# tests/unit/estate-tokens.test.mjs holds the two together.
+#
+# The action masks each token in the log. Needs a checkout first, because it lives in the tree.
+
+inputs:
+  client-id:
+    description: Client ID of the app (repository variable STATS_APP_CLIENT_ID)
+    required: true
+  private-key:
+    description: Private key of the app (secret STATS_APP_PRIVATE_KEY)
+    required: true
+
+outputs:
+  tokens:
+    description: 'JSON map from organisation to token. Never print it.'
+    value: ${{ steps.map.outputs.tokens }}
+
+runs:
+  using: composite
+  steps:
+    - id: neckarshore_agents
+      uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+      with:
+        client-id: ${{ inputs.client-id }}
+        private-key: ${{ inputs.private-key }}
+        owner: neckarshore-agents
+        permission-contents: read
+        permission-metadata: read
+    - id: neckarshore_ai
+      uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+      with:
+        client-id: ${{ inputs.client-id }}
+        private-key: ${{ inputs.private-key }}
+        owner: neckarshore-ai
+        permission-contents: read
+        permission-metadata: read
+    - id: neckarshore_mmps
+      uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+      with:
+        client-id: ${{ inputs.client-id }}
+        private-key: ${{ inputs.private-key }}
+        owner: neckarshore-mmps
+        permission-contents: read
+        permission-metadata: read
+    - id: neckarshore_skills
+      uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+      with:
+        client-id: ${{ inputs.client-id }}
+        private-key: ${{ inputs.private-key }}
+        owner: neckarshore-skills
+        permission-contents: read
+        permission-metadata: read
+    - id: neckarshore_websites
+      uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+      with:
+        client-id: ${{ inputs.client-id }}
+        private-key: ${{ inputs.private-key }}
+        owner: neckarshore-websites
+        permission-contents: read
+        permission-metadata: read
+    - id: omnopsis_ai
+      uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+      with:
+        client-id: ${{ inputs.client-id }}
+        private-key: ${{ inputs.private-key }}
+        owner: omnopsis-ai
+        permission-contents: read
+        permission-metadata: read
+    - id: map
+      shell: bash
+      env:
+        T_neckarshore_agents: ${{ steps.neckarshore_agents.outputs.token }}
+        T_neckarshore_ai: ${{ steps.neckarshore_ai.outputs.token }}
+        T_neckarshore_mmps: ${{ steps.neckarshore_mmps.outputs.token }}
+        T_neckarshore_skills: ${{ steps.neckarshore_skills.outputs.token }}
+        T_neckarshore_websites: ${{ steps.neckarshore_websites.outputs.token }}
+        T_omnopsis_ai: ${{ steps.omnopsis_ai.outputs.token }}
+      run: |
+        set -euo pipefail
+        MAP=$(jq -cn '{
+          "neckarshore-agents": env.T_neckarshore_agents,
+          "neckarshore-ai": env.T_neckarshore_ai,
+          "neckarshore-mmps": env.T_neckarshore_mmps,
+          "neckarshore-skills": env.T_neckarshore_skills,
+          "neckarshore-websites": env.T_neckarshore_websites,
+          "omnopsis-ai": env.T_omnopsis_ai
+        }')
+        echo "tokens=${MAP}" >> "$GITHUB_OUTPUT"

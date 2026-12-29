@@ -26,13 +26,15 @@
  * in `reposMissing`, which the page renders. A timeline that silently drops a
  * repo would understate the estate and look perfectly healthy doing it.
  *
- * Usage:  STATS_PAT=... STATS_CONFIG_RESOLVED=/tmp/x.json node scripts/fetch-commit-activity.mjs
+ * Usage:  STATS_TOKENS='{"<org>":"<token>",...}' STATS_CONFIG_RESOLVED=/tmp/x.json node scripts/fetch-commit-activity.mjs
  *         The list is the one check-repo-list.mjs resolved: stats-config.json itself
  *         carries private repos as numbers only (planning#4708).
  * Tests:  node --test tests/unit/commit-activity.test.mjs   (pure part only)
  */
 
 import { readFileSync, writeFileSync } from "node:fs";
+
+import { parseTokens, tokenFor } from "./estate-tokens.mjs";
 
 /** Human labels per org. Unknown orgs fall back to the login — never to "other". */
 export const AREA_LABELS = {
@@ -120,9 +122,11 @@ async function ghJson(path, token, { retries = 4 } = {}) {
 }
 
 async function main() {
-  const token = process.env.STATS_PAT;
-  if (!token) {
-    console.error("FAIL: STATS_PAT fehlt — ohne Token sind die privaten Repos unsichtbar und die");
+  let tokens;
+  try {
+    tokens = parseTokens(process.env.STATS_TOKENS);
+  } catch (err) {
+    console.error(`FAIL: ${err.message} — ohne Token sind die privaten Repos unsichtbar und die`);
     console.error("Zeitleiste waere still unvollstaendig statt sichtbar unvollstaendig.");
     process.exit(1);
   }
@@ -141,7 +145,7 @@ async function main() {
     const slug = `${repo.owner}/${repo.name}`;
     let data = null;
     try {
-      data = await ghJson(`/repos/${slug}/stats/commit_activity`, token);
+      data = await ghJson(`/repos/${slug}/stats/commit_activity`, tokenFor(tokens, repo.owner));
     } catch (err) {
       // err.message carries the request path, and with it the slug: only its status is printed.
       console.warn(`  WARN ${repo.label}: ${err.status ? `GitHub ${err.status}` : "Abruf fehlgeschlagen"}`);
