@@ -50,6 +50,7 @@ jobs:
     name: Frische der Saat-SHAs pruefen
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    environment: estate-read   # holds the app's key, admits only main (see update-stats.yml)
     # Job-scoped statt workflow-scoped (#270 §1.3): nur dieser Job legt einen Vorgang an.
     permissions:
       contents: read

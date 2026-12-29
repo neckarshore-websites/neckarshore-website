@@ -23,10 +23,12 @@ permissions:
 jobs:
   update-stats:
     runs-on: ubuntu-latest
-    # The deploy key for main lives in the environment `main-push`, which admits only the branch
-    # main. A manual run on another branch therefore gets no key: it computes everything and
-    # publishes nothing, which is how a change to this workflow is tried out before its merge.
-    environment: ${{ github.ref == 'refs/heads/main' && 'main-push' || '' }}
+    # Both keys are environment secrets, never repository secrets: this repository is public, and
+    # whoever can push a branch could otherwise read them with a workflow of their own.
+    #   main-push    admits only main; holds the app's key and the deploy key
+    #   estate-read  admits main and, for a trial run, one branch named by hand; the app's key only
+    # A trial run computes everything and publishes nothing.
+    environment: ${{ github.ref == 'refs/heads/main' && 'main-push' || 'estate-read' }}
     # The job token only reads the code. The push to main goes over the deploy key
     # (scripts/push-main.sh), reading the estate over the app (.github/actions/estate-read-tokens).
     # Planning #4961.

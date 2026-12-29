@@ -194,11 +194,13 @@ decision of 2026-07-01 ("accept + document"), which accepted private names in th
 - **Reading the estate:** the GitHub App `neckarshore-stats-reader` (Contents and Metadata, read). One
   token per organisation and run, built by `.github/actions/estate-read-tokens`, passed on as
   `STATS_TOKENS`. A script asks `scripts/estate-tokens.mjs` for the token of a repo's owner; a token
-  of another organisation answers 404 for a private repo.
+  of another organisation answers 404 for a private repo. The app's key is a secret of the
+  environments `main-push` and `estate-read`, never of the repository.
 - **Writing to `main`:** `scripts/push-main.sh` with the deploy key in the environment `main-push`,
   which admits only `main`.
-- **Trying a change out:** `gh workflow run update-stats.yml --ref <branch>` computes everything and
-  publishes nothing. It can still comment on the open issues for new or renamed repositories.
+- **Trying a change out:** an admin adds the branch to the environment `estate-read`, then
+  `gh workflow run update-stats.yml --ref <branch>` computes everything and publishes nothing. Take
+  the branch out again afterwards. The run can still comment on the open issues for new or renamed repositories.
 - **A seventh organisation** needs three places: the app's installation, the action, `ORGS` in
   `check-repo-list.mjs`. A unit test holds the last two together.
 

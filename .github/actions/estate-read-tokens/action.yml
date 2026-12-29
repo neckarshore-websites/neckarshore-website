@@ -9,7 +9,8 @@ description: One short-lived read token per organisation, as a JSON map for the 
 # with "All repositories", so a new repository is seen without anybody touching the app.
 # Permissions: Contents read, Metadata read. It can write nowhere.
 # Nothing to renew: every token is issued per run, lives one hour and is revoked when the job ends.
-# The private key does not expire; it is the secret STATS_APP_PRIVATE_KEY. Owner: Linus.
+# The private key does not expire. It is the secret STATS_APP_PRIVATE_KEY in the environments
+# main-push and estate-read, never a repository secret. Owner: Linus.
 #
 # ONE TOKEN PER ORGANISATION is GitHub's rule, not a choice: an installation token only reaches the
 # account it was issued for. The list is the membership rule of scripts/check-repo-list.mjs (ORGS);
