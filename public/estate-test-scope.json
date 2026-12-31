@@ -1,7 +1,7 @@
 {
   "byType": {
     "e2e": 1277,
-    "integration": 2536,
+    "integration": 2550,
     "smoke": 1,
     "unit": 5154
   },
@@ -101,7 +101,7 @@
       "total": 14
     },
     {
-      "audited_sha": "594dcef1d50a2ba7b157f43cdab21da190b48b93",
+      "audited_sha": "d4e3a4122cb22e1e377e2aa2ca9a6a4d39ac52d9",
       "byType": {
         "e2e": 619,
         "unit": 483
@@ -149,14 +149,14 @@
     {
       "audited_sha": null,
       "byType": {
-        "integration": 2435,
+        "integration": 2449,
         "unit": 69
       },
       "endpoints": 0,
       "lenses": {},
       "private": true,
       "repo": "privates Repo",
-      "total": 2504
+      "total": 2518
     },
     {
       "audited_sha": null,
@@ -239,7 +239,7 @@
   "red": [],
   "reporting": 18,
   "repos": 20,
-  "total": 9127,
+  "total": 9141,
   "unmigrated": [
     "privates Repo",
     "ClearPath",
@@ -254,5 +254,5 @@
     "Omnopsis"
   ],
   "untyped_total": 159,
-  "updatedAt": "2026-12-30T11:31:19Z"
+  "updatedAt": "2026-12-31T11:49:09Z"
 }
