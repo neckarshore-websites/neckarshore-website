@@ -195,12 +195,15 @@ decision of 2026-07-01 ("accept + document"), which accepted private names in th
   token per organisation and run, built by `.github/actions/estate-read-tokens`, passed on as
   `STATS_TOKENS`. A script asks `scripts/estate-tokens.mjs` for the token of a repo's owner; a token
   of another organisation answers 404 for a private repo. The app's key is a secret of the
-  environments `main-push` and `estate-read`, never of the repository.
-- **Writing to `main`:** `scripts/push-main.sh` with the deploy key in the environment `main-push`,
-  which admits only `main`.
+  environment `estate-read`, never of the repository.
+- **Writing to `main`:** the job `publish`, with the deploy key in the environment `main-push`, which
+  admits only `main`. It takes exactly five files from the job that computed them
+  (`scripts/take-stats-files.sh`) and pushes them (`scripts/push-main.sh`). Nothing that installs or
+  runs foreign code (npm, apt, clones, caches) may enter that job: the key does not expire and passes
+  the required checks. A sixth published file needs the upload step, the script and its test.
 - **Trying a change out:** an admin adds the branch to the environment `estate-read`, then
-  `gh workflow run update-stats.yml --ref <branch>` computes everything and publishes nothing. Take
-  the branch out again afterwards. The run can still comment on the open issues for new or renamed repositories.
+  `gh workflow run update-stats.yml --ref <branch>` computes everything and publishes nothing
+  and opens no issue. Take the branch out again afterwards.
 - **A seventh organisation** needs three places: the app's installation, the action, `ORGS` in
   `check-repo-list.mjs`. A unit test holds the last two together.
 

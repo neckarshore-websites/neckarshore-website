@@ -179,23 +179,7 @@ test("no workflow uses a personal token, and the app may only read", () => {
   for (const org of ORGS) assert.match(action, new RegExp(`"${org}": env\\.T_${org.replaceAll("-", "_")}\\b`));
 });
 
-test("the push key reaches one step only, and only a run on main gets it", () => {
-  const yml = code(".github/workflows/update-stats.yml");
-  assert.equal(yml.match(/MAIN_PUSH_DEPLOY_KEY/g).filter(Boolean).length, 1);
-  assert.match(yml, /environment: \$\{\{ github\.ref == 'refs\/heads\/main' && 'main-push' \|\| 'estate-read' \}\}/);
-  assert.match(yml, /persist-credentials: false/);
-  assert.doesNotMatch(yml, /contents: write/);
-  assert.doesNotMatch(yml, /git push/, "the push lives in scripts/push-main.sh");
-});
-
-test("every job that uses the app's key runs in an environment, so no other branch can read it", () => {
-  for (const file of readdirSync(join(ROOT, ".github/workflows"))) {
-    const jobs = code(`.github/workflows/${file}`).split(/^ {2}(?=[\w-]+:$)/m);
-    for (const job of jobs.filter((j) => j.includes("STATS_APP_PRIVATE_KEY"))) {
-      assert.match(job, /^ {4}environment: (estate-read|\$\{\{.*'main-push' \|\| 'estate-read' \}\})/m, file);
-    }
-  }
-});
+// Which job holds which key: publish-stats.test.mjs.
 
 // --- the shipped push script ----------------------------------------------------------------------
 
