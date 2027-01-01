@@ -144,8 +144,23 @@ function createLocalStore(): AnalyticsStore {
   };
 }
 
-const hasRedis = Boolean(process.env.KV_REST_API_URL && process.env.KV_REST_API_TOKEN);
+/**
+ * Address and token of the visit store in Frankfurt (planning#2875). Production
+ * and preview each have a store of their own under these two names, so a preview
+ * visit never counts as a visit. Development has none and uses the local file.
+ *
+ * The old names (KV_REST_API_URL, KV_REST_API_TOKEN) belong to the store in the
+ * USA. They are not read, not even as a fallback: the privacy page says
+ * Frankfurt, and a fallback would make that untrue without anyone noticing.
+ */
+export function visitStoreConfig(env: Record<string, string | undefined>): { url: string; token: string } | null {
+  const url = env.VISITS_KV_REST_API_URL;
+  const token = env.VISITS_KV_REST_API_TOKEN;
+  return url && token ? { url, token } : null;
+}
 
-export const store: AnalyticsStore = hasRedis
-  ? createRedisStore(Redis.fromEnv() as unknown as RedisLike)
+const config = visitStoreConfig(process.env);
+
+export const store: AnalyticsStore = config
+  ? createRedisStore(new Redis(config) as unknown as RedisLike)
   : createLocalStore();

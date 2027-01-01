@@ -48,7 +48,7 @@ export default function Datenschutz() {
       <PageSchema path="/datenschutz" name="Datenschutzerklärung — neckarshore.ai" />
       <main className="mx-auto max-w-[800px] break-words px-4 pt-40 pb-20 md:px-6">
         <h1 className="font-heading text-3xl font-bold text-accent md:text-5xl">Datenschutzerklärung</h1>
-        <p className="mt-2 text-sm text-muted dark:text-text-tertiary">Stand: November 2026</p>
+        <p className="mt-2 text-sm text-muted dark:text-text-tertiary">Stand: Januar 2027</p>
 
         <div className="mt-10 space-y-8 text-neutral-dark/80 leading-relaxed dark:text-text-secondary">
           <section>
@@ -175,8 +175,9 @@ export default function Datenschutz() {
             </p>
             <p className="mt-2">
               <strong>Empfänger und Speicherort:</strong> Die Analysedaten werden in einer Datenbank
-              der Upstash, Inc. (USA) gespeichert; der Speicher steht in den USA. Upstash stützt die
-              Übermittlung auf das EU-US Data Privacy Framework und, wo dieses nicht greift, auf die
+              der Upstash, Inc. (USA) gespeichert; der Speicher steht in Frankfurt am Main. Soweit
+              Upstash dabei Daten in die USA übermittelt, stützt Upstash die Übermittlung auf das
+              EU-US Data Privacy Framework und, wo dieses nicht greift, auf die
               EU-Standardvertragsklauseln.
             </p>
             <p className="mt-2">
