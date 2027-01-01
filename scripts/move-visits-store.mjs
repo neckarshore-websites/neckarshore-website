@@ -5,8 +5,9 @@
  * Frankfurt is live; before that, the old store still gains events.
  *
  * DRY RUN BY DEFAULT. Prints counts, never a value, never an address or token.
- * It only reads the old store and deletes nothing; switching that store off is a
- * separate step.
+ * It only reads the old store and deletes nothing. Deleting that store is the next
+ * step and belongs to the same hour: until then the visits of the last 90 days
+ * also lie in the USA, and the privacy page says Frankfurt.
  *
  * Safe to run again: an event is added only as often as the new store lacks it,
  * a set ignores what it already has, and an expiry is only ever shortened (LT),
@@ -55,12 +56,15 @@ export async function moveVisits(from, to, { apply, now = Date.now }) {
       result.skipped++;
       continue;
     }
-    const ttl = await from.ttl(key); // the client has no EXPIRETIME
+    // The client has no EXPIRETIME. The clock is read before the question, so a
+    // slow answer makes the copy end earlier, never later than the original.
+    const asked = now();
+    const ttl = await from.ttl(key);
     if (ttl <= 0) {
       if (ttl === -1) result.noExpiry++; // -2: expired between the scan and now
       continue;
     }
-    const at = Math.floor(now() / 1000) + ttl;
+    const at = Math.floor(asked / 1000) + ttl;
     const read = (store) => (family === "events" ? store.lrange(key, 0, -1) : store.smembers(key));
     const want = await read(from);
     const missing = missingEntries(want, await read(to));

@@ -161,6 +161,16 @@ export function visitStoreConfig(env: Record<string, string | undefined>): { url
 
 const config = visitStoreConfig(process.env);
 
+/** On Vercel the local file cannot be written, so every visit would be lost without a word. */
+export function visitStoreProblem(env: Record<string, string | undefined>): string | null {
+  return env.VERCEL && !visitStoreConfig(env)
+    ? "visit store: VISITS_KV_REST_API_URL or VISITS_KV_REST_API_TOKEN is not set, no visit is counted"
+    : null;
+}
+
+const problem = visitStoreProblem(process.env);
+if (problem) console.error(problem);
+
 export const store: AnalyticsStore = config
   ? createRedisStore(new Redis(config) as unknown as RedisLike)
   : createLocalStore();

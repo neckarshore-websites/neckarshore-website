@@ -94,3 +94,17 @@ test("more entries than one batch all arrive", async () => {
   assert.equal(to.values.get("events:2026-12-29").length, 450);
   assert.equal(r.stillMissing, 0);
 });
+
+test("a slow answer never lengthens the expiry", async () => {
+  let clock = NOW * 1000;
+  const from = memory({ "events:2026-12-30": { values: ["a"], at: 1000 } });
+  const ttl = from.ttl;
+  from.ttl = async (key) => {
+    const left = await ttl(key);
+    clock += 5000;
+    return left;
+  };
+  const to = memory();
+  await moveVisits(from, to, { apply: true, now: () => clock });
+  assert.equal(to.expiry.get("events:2026-12-30"), 1000);
+});

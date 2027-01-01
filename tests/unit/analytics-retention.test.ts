@@ -24,6 +24,7 @@ import {
   RETENTION_SECONDS,
   SALT_TTL_SECONDS,
   visitStoreConfig,
+  visitStoreProblem,
   type RedisLike,
   type RedisTx,
 } from "../../src/lib/analytics-store";
@@ -125,6 +126,12 @@ test("only the Frankfurt store's variables are read, the old store is no fallbac
   assert.equal(visitStoreConfig(old), null);
   assert.equal(visitStoreConfig({ ...old, VISITS_KV_REST_API_URL: "https://fra.example" }), null);
   assert.equal(visitStoreConfig({}), null);
+});
+
+test("a deployment without the store says so, a developer machine does not", () => {
+  assert.match(visitStoreProblem({ VERCEL: "1", KV_REST_API_URL: "https://old.example", KV_REST_API_TOKEN: "old" }) ?? "", /VISITS_KV_REST_API_URL/);
+  assert.equal(visitStoreProblem({ VERCEL: "1", VISITS_KV_REST_API_URL: "https://fra.example", VISITS_KV_REST_API_TOKEN: "fra" }), null);
+  assert.equal(visitStoreProblem({}), null);
 });
 
 test("the store module has no other way to an address or a token", () => {
