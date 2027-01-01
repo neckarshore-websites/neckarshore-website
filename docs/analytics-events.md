@@ -73,7 +73,7 @@ curl -H "Authorization: Bearer $ANALYTICS_READ_TOKEN" \
 |------------|-------|---------|
 | `TrackerScript` | `src/components/TrackerScript.tsx` | Client-seitig: `sendBeacon()`, Scroll, Clicks, IntersectionObserver |
 | API Route | `src/app/api/track/route.ts` | POST: validiert + speichert. GET: liest + filtert. |
-| Storage | `src/lib/analytics-store.ts` | Upstash Redis (Prod) / lokale JSON-Datei (Dev) |
+| Storage | `src/lib/analytics-store.ts` | Upstash Redis in Frankfurt, je ein Speicher für Produktion und Vorschau (`VISITS_KV_REST_API_URL`, `VISITS_KV_REST_API_TOKEN`) / lokale JSON-Datei (Dev) |
 
 ## Source Tagging
 
