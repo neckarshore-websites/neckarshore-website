@@ -1,19 +1,19 @@
 {
   "repo": "neckarshore-websites/neckarshore-website",
-  "audited_sha": "6c61d816fe81ec09f464dbb2e6fd00dcc7a9a318",
+  "audited_sha": "e40dba2480024200c277eaae52fc139586f60c0c",
   "red": false,
   "red_detail": null,
   "tests": {
-    "total": 1102,
+    "total": 1108,
     "counting": "passed",
     "byType": {
       "e2e": 619,
-      "unit": 483
+      "unit": 489
     },
     "declared": {
       "unit": 24
     },
     "lenses": {}
   },
-  "updatedAt": "2027-01-01T12:11:54Z"
+  "updatedAt": "2027-01-01T17:52:40Z"
 }
