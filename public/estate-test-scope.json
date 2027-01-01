@@ -3,7 +3,7 @@
     "e2e": 1277,
     "integration": 2602,
     "smoke": 1,
-    "unit": 5154
+    "unit": 5192
   },
   "declared": {
     "e2e": 10,
@@ -37,7 +37,7 @@
       "total": 226
     },
     {
-      "audited_sha": "e2a82c0360feb3fdc3e4284083f089a0d3fb9fd1",
+      "audited_sha": "bb7f6f7194c3d935fd7ce38c1cbc33b6f8bc3b1d",
       "byType": {
         "e2e": 75,
         "unit": 300
@@ -79,15 +79,15 @@
       "total": 618
     },
     {
-      "audited_sha": "3e24a465cdcb3465d3e86f19d28a39aabdc8afdc",
+      "audited_sha": "88303e01f309818d8d77e9c181c86bf8284f0fec",
       "byType": {
         "e2e": 46,
-        "unit": 163
+        "unit": 170
       },
       "endpoints": 0,
       "lenses": {},
       "repo": "neckarshore-websites/goldoni-website",
-      "total": 209
+      "total": 216
     },
     {
       "audited_sha": "b7d01af3ced990989dd2247d5f30fc3a0a50b681",
@@ -101,37 +101,37 @@
       "total": 14
     },
     {
-      "audited_sha": "c1aea2c76ed2e705369549760d44e85ee1ac8dd7",
+      "audited_sha": "47dcd987a62f7443efa4748b59ffb16916b5c7e1",
       "byType": {
         "e2e": 619,
-        "unit": 483
+        "unit": 502
       },
       "endpoints": 0,
       "lenses": {},
       "repo": "neckarshore-websites/neckarshore-website",
-      "total": 1102
+      "total": 1121
     },
     {
-      "audited_sha": "c95a194ce0ec059c1e50e3d5fe925f99210c8d00",
+      "audited_sha": "224262909fe5a66a32cc619682fe4cf21e682e36",
       "byType": {
         "e2e": 57,
-        "unit": 129
+        "unit": 134
       },
       "endpoints": 0,
       "lenses": {},
       "repo": "neckarshore-websites/oakwoodgolfclub-website",
-      "total": 186
+      "total": 191
     },
     {
-      "audited_sha": "111ab3be0b9292fde6b8b62c53f5b6948bc85044",
+      "audited_sha": "b90f104b020528349dfe567abfc9943f5afb2c0a",
       "byType": {
         "e2e": 79,
-        "unit": 85
+        "unit": 92
       },
       "endpoints": 0,
       "lenses": {},
       "repo": "neckarshore-websites/rauhut-website",
-      "total": 164
+      "total": 171
     },
     {
       "audited_sha": null,
@@ -239,7 +239,7 @@
   "red": [],
   "reporting": 18,
   "repos": 20,
-  "total": 9193,
+  "total": 9231,
   "unmigrated": [
     "privates Repo",
     "ClearPath",
@@ -254,5 +254,5 @@
     "Omnopsis"
   ],
   "untyped_total": 159,
-  "updatedAt": "2027-01-01T12:03:21Z"
+  "updatedAt": "2027-01-01T22:16:42Z"
 }
