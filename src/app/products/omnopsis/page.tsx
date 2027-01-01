@@ -92,9 +92,9 @@ export default function OmnopsisPage() {
               Wie es funktioniert
             </h2>
             <p className="mt-3 text-lg leading-relaxed text-neutral-dark/80 dark:text-text-secondary">
-              Omnopsis zieht automatisch aus euren Quellen — Git, Jira, Confluence — und generiert
+              Omnopsis zieht automatisch aus Ihren Quellen — Git, Jira, Confluence — und generiert
               daraus Compliance-Doku, technische Doku und rollenbasierte Chatbot-Antworten. Jede
-              Aussage wird gegen die Evidenz in euren Systemen geprüft, bevor sie ausgegeben wird.
+              Aussage wird gegen die Evidenz in Ihren Systemen geprüft, bevor sie ausgegeben wird.
             </p>
           </section>
 
@@ -106,8 +106,8 @@ export default function OmnopsisPage() {
               <strong className="font-semibold text-primary dark:text-text-primary">
                 Bring Your Own LLM:
               </strong>{" "}
-              Ihr entscheidet, welches Modell läuft — Claude, GPT-4, Gemini oder ein lokales
-              Open-Source-Modell. Eure Daten verlassen eure Infrastruktur nie, DSGVO-konform by
+              Sie entscheiden, welches Modell läuft — Claude, GPT-4, Gemini oder ein lokales
+              Open-Source-Modell. Ihre Daten verlassen Ihre Infrastruktur nie, DSGVO-konform by
               default, ohne Vendor-Lock-in.
             </p>
             <p className="mt-4 text-lg leading-relaxed text-neutral-dark/80 dark:text-text-secondary">
