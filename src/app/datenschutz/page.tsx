@@ -173,12 +173,18 @@ export default function Datenschutz() {
               IP-Adresse ableitet und uns mit der Anfrage übergibt (Header:{" "}
               <code>x-vercel-ip-country</code>, <code>x-vercel-ip-country-region</code>).
             </p>
+            {/* Wording: Dr. Sommer, planning #2875 comment 8288199928. The last two sentences can go
+                once the old store is deleted, mid-April 2027 at the latest. */}
             <p className="mt-2">
               <strong>Empfänger und Speicherort:</strong> Die Analysedaten werden in einer Datenbank
-              der Upstash, Inc. (USA) gespeichert; der Speicher steht in Frankfurt am Main. Soweit
-              Upstash dabei Daten in die USA übermittelt, stützt Upstash die Übermittlung auf das
-              EU-US Data Privacy Framework und, wo dieses nicht greift, auf die
-              EU-Standardvertragsklauseln.
+              der Upstash, Inc. (USA) gespeichert, die sie in unserem Auftrag verarbeitet; der Speicher
+              steht in Frankfurt am Main. Upstash hat seinen Sitz in den USA und kann Daten dorthin
+              übermitteln. Upstash ist unter dem EU-US Data Privacy Framework zertifiziert (Art. 45
+              DSGVO); wo dieses nicht greift, gelten nach den Vertragsbedingungen von Upstash die
+              EU-Standardvertragsklauseln (Art. 46 Abs. 2 lit. c DSGVO). Eine Kopie der Klauseln
+              erhalten Sie über info@neckarshore.ai. Bis zum Umzug im Januar 2027 stand der Speicher in
+              den USA. Die bis dahin gespeicherten Einträge übernehmen wir nach Frankfurt; am alten Ort
+              werden sie gelöscht, spätestens mit Ablauf der unten genannten 90 Tage.
             </p>
             <p className="mt-2">
               <strong>Speicherdauer:</strong> Die Daten eines Tages werden 90 Tage nach dem ersten

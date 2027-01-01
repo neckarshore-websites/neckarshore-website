@@ -5,9 +5,9 @@
  * Frankfurt is live; before that, the old store still gains events.
  *
  * DRY RUN BY DEFAULT. Prints counts, never a value, never an address or token.
- * It only reads the old store and deletes nothing. Deleting that store is the next
- * step and belongs to the same hour: until then the visits of the last 90 days
- * also lie in the USA, and the privacy page says Frankfurt.
+ * It only reads the old store and deletes nothing. What stays there ends with its
+ * own 90 days, as the privacy page says. Deleting the store earlier needs the
+ * Founder's word.
  *
  * Safe to run again: an event is added only as often as the new store lacks it,
  * a set ignores what it already has, and an expiry is only ever shortened (LT),
