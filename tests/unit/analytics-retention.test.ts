@@ -23,6 +23,8 @@ import {
   RETENTION_DAYS,
   RETENTION_SECONDS,
   SALT_TTL_SECONDS,
+  visitStoreConfig,
+  visitStoreProblem,
   type RedisLike,
   type RedisTx,
 } from "../../src/lib/analytics-store";
@@ -112,6 +114,31 @@ test("the privacy page states the same retention period as the code", () => {
     assert.ok(!flach.includes(weg), `struck wording is back on the privacy page: ${weg}`);
   }
   assert.ok(flach.includes("Upstash, Inc. (USA)"), "privacy page does not name Upstash");
+  assert.ok(flach.includes("der Speicher steht in Frankfurt am Main"), "privacy page does not name where the visit store is");
+});
+
+/* 2b. The store in Frankfurt, and only that one (planning#2875) ------------- */
+
+test("only the Frankfurt store's variables are read, the old store is no fallback", () => {
+  const old = { KV_REST_API_URL: "https://old.example", KV_REST_API_TOKEN: "old" };
+  const fra = { VISITS_KV_REST_API_URL: "https://fra.example", VISITS_KV_REST_API_TOKEN: "fra" };
+  assert.deepEqual(visitStoreConfig({ ...old, ...fra }), { url: "https://fra.example", token: "fra" });
+  assert.equal(visitStoreConfig(old), null);
+  assert.equal(visitStoreConfig({ ...old, VISITS_KV_REST_API_URL: "https://fra.example" }), null);
+  assert.equal(visitStoreConfig({}), null);
+});
+
+test("a deployment without the store says so, a developer machine does not", () => {
+  assert.match(visitStoreProblem({ VERCEL: "1", KV_REST_API_URL: "https://old.example", KV_REST_API_TOKEN: "old" }) ?? "", /VISITS_KV_REST_API_URL/);
+  assert.equal(visitStoreProblem({ VERCEL: "1", VISITS_KV_REST_API_URL: "https://fra.example", VISITS_KV_REST_API_TOKEN: "fra" }), null);
+  assert.equal(visitStoreProblem({}), null);
+});
+
+test("the store module has no other way to an address or a token", () => {
+  const code = readFileSync(new URL("../../src/lib/analytics-store.ts", import.meta.url), "utf8")
+    .replace(/\/\*[\s\S]*?\*\//g, "")
+    .replace(/^\s*\/\/.*$/gm, "");
+  assert.doesNotMatch(code, /fromEnv|(?<!VISITS_)KV_REST_API|REDIS_URL/);
 });
 
 /* 3. Salted, and the salt is short-lived ------------------------------------- */

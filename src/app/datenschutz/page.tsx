@@ -48,7 +48,7 @@ export default function Datenschutz() {
       <PageSchema path="/datenschutz" name="Datenschutzerklärung — neckarshore.ai" />
       <main className="mx-auto max-w-[800px] break-words px-4 pt-40 pb-20 md:px-6">
         <h1 className="font-heading text-3xl font-bold text-accent md:text-5xl">Datenschutzerklärung</h1>
-        <p className="mt-2 text-sm text-muted dark:text-text-tertiary">Stand: November 2026</p>
+        <p className="mt-2 text-sm text-muted dark:text-text-tertiary">Stand: Januar 2027</p>
 
         <div className="mt-10 space-y-8 text-neutral-dark/80 leading-relaxed dark:text-text-secondary">
           <section>
@@ -173,11 +173,18 @@ export default function Datenschutz() {
               IP-Adresse ableitet und uns mit der Anfrage übergibt (Header:{" "}
               <code>x-vercel-ip-country</code>, <code>x-vercel-ip-country-region</code>).
             </p>
+            {/* Wording: Dr. Sommer, planning #2875 comment 8288199928. The last two sentences can go
+                once the old store is deleted, mid-April 2027 at the latest. */}
             <p className="mt-2">
               <strong>Empfänger und Speicherort:</strong> Die Analysedaten werden in einer Datenbank
-              der Upstash, Inc. (USA) gespeichert; der Speicher steht in den USA. Upstash stützt die
-              Übermittlung auf das EU-US Data Privacy Framework und, wo dieses nicht greift, auf die
-              EU-Standardvertragsklauseln.
+              der Upstash, Inc. (USA) gespeichert, die sie in unserem Auftrag verarbeitet; der Speicher
+              steht in Frankfurt am Main. Upstash hat seinen Sitz in den USA und kann Daten dorthin
+              übermitteln. Upstash ist unter dem EU-US Data Privacy Framework zertifiziert (Art. 45
+              DSGVO); wo dieses nicht greift, gelten nach den Vertragsbedingungen von Upstash die
+              EU-Standardvertragsklauseln (Art. 46 Abs. 2 lit. c DSGVO). Eine Kopie der Klauseln
+              erhalten Sie über info@neckarshore.ai. Bis zum Umzug im Januar 2027 stand der Speicher in
+              den USA. Die bis dahin gespeicherten Einträge übernehmen wir nach Frankfurt; am alten Ort
+              werden sie gelöscht, spätestens mit Ablauf der unten genannten 90 Tage.
             </p>
             <p className="mt-2">
               <strong>Speicherdauer:</strong> Die Daten eines Tages werden 90 Tage nach dem ersten

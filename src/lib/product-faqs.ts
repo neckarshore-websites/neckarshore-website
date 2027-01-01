@@ -22,7 +22,7 @@ export const PRODUCT_FAQS: Record<string, FaqItem[]> = {
   omnopsis: [
     {
       q: "Was ist Omnopsis?",
-      a: "Omnopsis ist eine KI-first Documentation Engine für Engineering-Teams im anspruchsvollen Mittelstand. Omnopsis zieht automatisch aus euren bestehenden Quellen — Git, Jira und Confluence — und generiert daraus Compliance-Dokumentation, technische Dokumentation und rollenbasierte Chatbot-Antworten, die sich aus dem Code heraus aktuell halten. Der entscheidende Unterschied ist die Verlässlichkeit: Jede Aussage wird gegen die Evidenz in euren eigenen Systemen geprüft, bevor sie ausgegeben wird, und das System arbeitet fail-closed — ist die Evidenz schwach, verweigert Omnopsis die Antwort, statt zu raten. Dazu kommt BYOLLM (Bring Your Own LLM): Ihr entscheidet, welches Modell läuft — Claude, GPT, Gemini oder ein lokales Open-Source-Modell — und eure Daten verlassen eure Infrastruktur nie, DSGVO-konform by default und ohne Vendor-Lock-in.",
+      a: "Omnopsis ist eine KI-first Documentation Engine für Engineering-Teams im anspruchsvollen Mittelstand. Omnopsis zieht automatisch aus Ihren bestehenden Quellen — Git, Jira und Confluence — und generiert daraus Compliance-Dokumentation, technische Dokumentation und rollenbasierte Chatbot-Antworten, die sich aus dem Code heraus aktuell halten. Der entscheidende Unterschied ist die Verlässlichkeit: Jede Aussage wird gegen die Evidenz in Ihren eigenen Systemen geprüft, bevor sie ausgegeben wird, und das System arbeitet fail-closed — ist die Evidenz schwach, verweigert Omnopsis die Antwort, statt zu raten. Dazu kommt BYOLLM (Bring Your Own LLM): Sie entscheiden, welches Modell läuft — Claude, GPT, Gemini oder ein lokales Open-Source-Modell — und Ihre Daten verlassen Ihre Infrastruktur nie, DSGVO-konform by default und ohne Vendor-Lock-in.",
     },
     {
       q: "Was bedeutet „fail-closed“?",
@@ -30,7 +30,7 @@ export const PRODUCT_FAQS: Record<string, FaqItem[]> = {
     },
     {
       q: "Was heißt BYOLLM, und was passiert mit unseren Daten?",
-      a: "Bring Your Own LLM: Ihr entscheidet, welches Modell läuft — Claude, GPT, Gemini oder ein lokales Open-Source-Modell. Eure Daten verlassen eure Infrastruktur nie, DSGVO-konform by default, ohne Vendor-Lock-in.",
+      a: "Bring Your Own LLM: Sie entscheiden, welches Modell läuft — Claude, GPT, Gemini oder ein lokales Open-Source-Modell. Ihre Daten verlassen Ihre Infrastruktur nie, DSGVO-konform by default, ohne Vendor-Lock-in.",
     },
     {
       q: "Wann ist Omnopsis verfügbar?",
