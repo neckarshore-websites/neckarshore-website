@@ -20,6 +20,22 @@ FILES=(
 
 fail() { echo "::error::$1 — die neuen Zahlen wurden nicht veroeffentlicht."; exit 1; }
 
+# The site reads these files with JSON.parse, and jq is more lenient: it also reads a second object, a byte
+# order mark and numbers such as NaN, .5 or 05. So everything outside the quoted texts is checked word by word too.
+NUMBER='-?(0|[1-9][0-9]*)(\.[0-9]+)?([eE][+-]?[0-9]+)?'
+
+json_ok() { # <file>: one object per .json, one object per line in the .jsonl
+  local words bad
+  case "$1" in
+    *.jsonl) jq -eRn '[inputs] | length > 0 and all(.[]; fromjson | type == "object")' "$1" ;;
+    *) jq -es 'length == 1 and (.[0] | type == "object")' "$1" ;;
+  esac > /dev/null 2>&1 || return 1
+  # What is left without the quoted texts and the brackets, one word per line.
+  words="$(LC_ALL=C sed -E 's/"([^"\\]|\\.)*"//g' "$1" | LC_ALL=C tr '][{}:,' '\n')" || return 1
+  bad="$(LC_ALL=C grep -vcE "^[[:space:]]*(true|false|null|${NUMBER})?[[:space:]]*\$" <<< "$words")" || true
+  [ "$bad" = 0 ]
+}
+
 dir="${1:?directory of the artifact is missing}"
 [ -d "$dir" ] || fail "Artefakt fehlt"
 
@@ -29,8 +45,7 @@ cmp -s <(printf './%s\0' "${FILES[@]}") <(cd "$dir" && find . -mindepth 1 -print
 
 for f in "${FILES[@]}"; do
   if [ -L "$dir/$f" ] || [ ! -f "$dir/$f" ]; then fail "${f} ist keine gewoehnliche Datei"; fi
-  # One object per .json, one object per line in the .jsonl; -s turns an empty file into [].
-  jq -es 'length > 0 and all(.[]; type == "object")' "$dir/$f" > /dev/null 2>&1 || fail "${f} ist kein gueltiges JSON"
+  json_ok "$dir/$f" || fail "${f} ist kein gueltiges JSON"
 done
 
 for f in "${FILES[@]}"; do

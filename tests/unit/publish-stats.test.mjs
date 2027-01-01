@@ -45,30 +45,61 @@ const stepsOf = (job) => job.split(/^ {6}- /m).slice(1);
 
 // --- the shipped workflow -------------------------------------------------------------------------
 
+/**
+ * The whole job, word for word, without comments and with the pinned commits left out. A new step, runner,
+ * container, permission or variable (BASH_ENV would run code before the script) has to come past this text.
+ */
+const PUBLISH_JOB = `publish:
+    needs: update-stats
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: main-push
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@<commit>
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/download-artifact@<commit>
+        with:
+          name: stats-files
+          path: \${{ runner.temp }}/stats-files
+      - name: Commit the five files
+        id: commit
+        env:
+          STATS_FILES: \${{ runner.temp }}/stats-files
+        run: bash scripts/take-stats-files.sh "$STATS_FILES"
+      - name: Push to main
+        if: steps.commit.outputs.changed == 'true'
+        env:
+          DEPLOY_KEY: \${{ secrets.MAIN_PUSH_DEPLOY_KEY }}
+        run: bash scripts/push-main.sh`;
+
 test("the push key sits alone: the last step of one job, which runs nothing foreign", () => {
   const { publish, ...others } = jobsOf("update-stats.yml");
   assert.deepEqual(Object.keys(others), ["update-stats", "report"]);
-  for (const job of Object.values(others)) assert.doesNotMatch(job, /MAIN_PUSH_DEPLOY_KEY|environment: main-push/);
-
-  assert.match(publish, /^ {4}if: github\.ref == 'refs\/heads\/main'$/m);
-  assert.match(publish, /^ {4}environment: main-push\b/m);
-  assert.deepEqual([...publish.matchAll(/secrets\.(\w+)/g)].map((m) => m[1]), ["MAIN_PUSH_DEPLOY_KEY"]);
-  assert.match(stepsOf(publish).at(-1), /secrets\.MAIN_PUSH_DEPLOY_KEY/);
-
-  // An allow list, not a ban list: whoever adds a step to this job has to come past this test.
-  assert.equal(stepsOf(publish).length, 4);
-  assert.deepEqual(
-    [...publish.matchAll(/uses: (\S+?)@[0-9a-f]{40}\b/g)].map((m) => m[1]),
-    ["actions/checkout", "actions/download-artifact"],
-  );
-  assert.deepEqual(
-    [...publish.matchAll(/run: (.*)/g)].map((m) => m[1]),
-    ['bash scripts/take-stats-files.sh "$STATS_FILES"', "bash scripts/push-main.sh"],
-  );
-  assert.match(publish, /^ {10}ref: main$/m, "the scripts next to the key come from main");
-  assert.match(publish, /path: \$\{\{ runner\.temp \}\}\/stats-files$/m, "the artifact stays outside the checkout");
+  const text = publish
+    .replace(/@[0-9a-f]{40}\b/g, "@<commit>")
+    .replace(/\s+#.*$/gm, "")
+    .replace(/\n\s*(?=\n|$)/g, "");
+  assert.equal(text, PUBLISH_JOB);
   for (const script of ["take-stats-files.sh", "push-main.sh"]) {
     assert.doesNotMatch(code(`scripts/${script}`), /\b(npm|npx|node|tsx|apt|apt-get|pip|clone|source|eval)\b/, script);
+  }
+});
+
+test("nothing set for the whole workflow reaches the job with the push key", () => {
+  const keys = [...code(".github/workflows/update-stats.yml").matchAll(/^([^\s#][^:]*):/gm)].map((m) => m[1]);
+  assert.deepEqual(keys, ["name", "on", "concurrency", "permissions", "jobs"]);
+});
+
+test("the push key and its environment are named once each, in no other workflow or action", () => {
+  const files = readdirSync(join(ROOT, ".github"), { recursive: true }).filter((f) => /\.ya?ml$/.test(f));
+  // In backticks it is the text of an issue, not a setting.
+  for (const word of [/MAIN_PUSH_DEPLOY_KEY/g, /(?<!`)main-push/g]) {
+    const found = files.flatMap((f) => (code(`.github/${f}`).replace(/\s#.*$/gm, "").match(word) ?? []).map(() => f));
+    assert.deepEqual(found, ["workflows/update-stats.yml"], String(word));
   }
 });
 
@@ -185,6 +216,8 @@ test("a tampered artifact is refused as a whole: nothing committed, nothing copi
     "an empty file": (a) => writeFileSync(join(a, "stats.json"), ""),
     "no JSON": (a) => writeFileSync(join(a, "repositories.json"), "<html>"),
     "a history line that is no object": (a) => writeFileSync(join(a, "estate-test-scope-history.jsonl"), '{"n":1}\n7\n'),
+    "a history line with two objects": (a) => writeFileSync(join(a, "estate-test-scope-history.jsonl"), '{"n":1}{"n":2}\n'),
+    "a history object over two lines": (a) => writeFileSync(join(a, "estate-test-scope-history.jsonl"), '{"n":1,\n"m":2}\n'),
     "no artifact": (a) => rmSync(a, { recursive: true }),
   };
   for (const [name, change] of Object.entries(cases)) {
@@ -195,6 +228,31 @@ test("a tampered artifact is refused as a whole: nothing committed, nothing copi
     assert.equal(r.commits.length, 1, name);
     assert.equal(r.dirty, "", name);
   }
+});
+
+test("a file the site's JSON.parse would refuse does not pass", () => {
+  // jq reads all of these, which is why it cannot be the only judge.
+  const broken = {
+    "two objects": '{"n":1}\n{"n":2}\n',
+    "a byte order mark": '\uFEFF{"n":2}\n',
+    ...Object.fromEntries(["NaN", "-Infinity", ".5", "5.", "+5", "05"].map((n) => [`the number ${n}`, `{"s":"x","n":[${n}]}\n`])),
+  };
+  for (const [name, text] of Object.entries(broken)) {
+    assert.throws(() => JSON.parse(text), name);
+    for (const file of name === "two objects" ? ["stats.json"] : ["stats.json", "estate-test-scope-history.jsonl"]) {
+      const r = take((a) => writeFileSync(join(a, file), file.endsWith(".jsonl") ? `{"n":1}\n${text}` : text));
+      assert.equal(r.exit, 1, `${name} in ${file}`);
+      assert.match(r.out, /kein gueltiges JSON/, `${name} in ${file}`);
+      assert.equal(r.commits.length, 1, `${name} in ${file}`);
+    }
+  }
+});
+
+test("sound numbers and words in quotes pass", () => {
+  const text = '{"a":[0,-0.5,1e3,2.5E-7,true,false,null],"b":"NaN, +5, \\"05\\" {.5}","c":{}}\n';
+  JSON.parse(text);
+  const r = take((a) => FIVE.forEach((f) => writeFileSync(join(a, f), text)));
+  assert.equal(r.exit, 0, r.out);
 });
 
 test("the files on main today pass the takeover", () => {
