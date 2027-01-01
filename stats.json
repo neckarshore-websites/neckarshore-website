@@ -1,6 +1,6 @@
 {
   "repo": "neckarshore-websites/neckarshore-website",
-  "audited_sha": "2d55a58e2ba297c6e0e3ac7d2f04598457aa0cff",
+  "audited_sha": "0b59da7a1a8b88250af9bf89a2140675d31d366a",
   "red": false,
   "red_detail": null,
   "tests": {
@@ -15,5 +15,5 @@
     },
     "lenses": {}
   },
-  "updatedAt": "2027-01-01T22:19:37Z"
+  "updatedAt": "2027-01-01T22:25:31Z"
 }
