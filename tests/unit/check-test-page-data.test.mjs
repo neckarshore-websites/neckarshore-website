@@ -3,7 +3,7 @@
  *
  * It runs the SHIPPED script on a copy of the shipped data: green as committed, red when one
  * repository's count is changed so the parts no longer add up. And it reads the SHIPPED workflow
- * to assert the check runs before the commit step, which is the whole point of the step.
+ * to assert the check runs before the files leave the job, which is the whole point of the step.
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -42,10 +42,10 @@ test("one repository count off by one fails the check", () => {
   assert.match(r.stderr, /::error::/);
 });
 
-test("update-stats.yml runs the check before it commits", () => {
+test("update-stats.yml runs the check before it hands the files over", () => {
   const wf = readFileSync(".github/workflows/update-stats.yml", "utf8");
   const checkAt = wf.indexOf("scripts/check-test-page-data.ts");
-  const commitAt = wf.indexOf("- name: Commit and push");
+  const handoverAt = wf.indexOf("- name: Hand over the five files");
   assert.ok(checkAt > 0, "the check step is missing");
-  assert.ok(checkAt < commitAt, "the check must run before the commit");
+  assert.ok(checkAt < handoverAt, "the check must run before the handover");
 });

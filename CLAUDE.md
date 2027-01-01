@@ -187,6 +187,26 @@ decision of 2026-07-01 ("accept + document"), which accepted private names in th
   comments. Do not write the name of an unreleased private repo into a file, a pull request or an
   issue here. Old commits, logs and issues keep the names (accepted, no history rewrite).
 
+## Stats Pipeline — Access (planning#4961)
+
+`update-stats.yml` and `seed-sha-watchdog.yml` use no personal token.
+
+- **Reading the estate:** the GitHub App `neckarshore-stats-reader` (Contents and Metadata, read). One
+  token per organisation and run, built by `.github/actions/estate-read-tokens`, passed on as
+  `STATS_TOKENS`. A script asks `scripts/estate-tokens.mjs` for the token of a repo's owner; a token
+  of another organisation answers 404 for a private repo. The app's key is a secret of the
+  environment `estate-read`, never of the repository.
+- **Writing to `main`:** the job `publish`, with the deploy key in the environment `main-push`, which
+  admits only `main`. It takes exactly five files from the job that computed them
+  (`scripts/take-stats-files.sh`) and pushes them (`scripts/push-main.sh`). Nothing that installs or
+  runs foreign code (npm, apt, clones, caches) may enter that job: the key does not expire and passes
+  the required checks. A sixth published file needs the upload step, the script and its test.
+- **Trying a change out:** an admin adds the branch to the environment `estate-read`, then
+  `gh workflow run update-stats.yml --ref <branch>` computes everything and publishes nothing
+  and opens no issue. Take the branch out again afterwards.
+- **A seventh organisation** needs three places: the app's installation, the action, `ORGS` in
+  `check-repo-list.mjs`. A unit test holds the last two together.
+
 ## SEO — Structured Data (JSON-LD)
 
 > **Important:** Render JSON-LD via a **native HTML `<script type="application/ld+json">` tag**, NOT via `next/script`.
