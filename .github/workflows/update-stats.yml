@@ -14,34 +14,47 @@ concurrency:
   group: update-stats
   cancel-in-progress: false
 
-# Least-privilege default token — read-only at the top level. The one job
-# that writes (commit + push of the stats artifacts) re-declares the write it
-# needs at job scope (#270 §1.3: job-scope the write, never workflow-scope).
+# Least-privilege default token — read-only at the top level (#270 §1.3).
+#
+# THREE JOBS, so that no key shares a runner with foreign code (James, planning #4961, condition 1):
+#   update-stats  computes. Reads the estate with the app's key, clones every repo, runs cloc, npm
+#                 and tsx. Hands over five files, and nothing else leaves it.
+#   publish       pushes. Holds the deploy key for main, on a fresh runner that runs git, jq and two
+#                 scripts from main. No npm, no apt, no clones, no cache, no build. Keep it that way:
+#                 the key does not expire and passes the required checks on main.
+#   report        writes the issues and pings the dead man's switch. Holds neither key.
 permissions:
   contents: read
 
 jobs:
   update-stats:
     runs-on: ubuntu-latest
-    # Job-scoped write — this job commits public/stats.json + the two rollups
-    # back to main. The actual push authenticates via secrets.STATS_PAT (set on
-    # checkout); contents:write is kept here as the correct least-privilege
-    # scope for a commit-and-push job (#89/#96/#97 pipeline — do NOT downgrade).
+    # The app's key is an environment secret, never a repository secret: this repository is public,
+    # and whoever can push a branch could otherwise read it with a workflow of their own.
+    # estate-read admits main and, for a trial run, one branch named by hand. A trial run computes
+    # everything and publishes nothing.
+    environment: estate-read
+    # The job token only reads the code; the estate is read over the app (planning #4961).
     permissions:
-      contents: write
-      # issues: write NUR fuer den Meldeschritt am Ende dieses Jobs. Ohne diese Zeile scheitert
-      # `gh issue create` mit 403 — und zwar GENAU DANN, wenn der Job ohnehin schon rot ist, also
-      # in dem Moment, in dem die Meldung gebraucht wird. Ein Melder, der nur im Fehlerfall
-      # scheitert, ist schlimmer als keiner: im Protokoll sieht er aus wie ein funktionierender.
-      issues: write
+      contents: read
+    outputs:
+      unconfigured: ${{ steps.repoliste.outputs.unconfigured }}
+      renamed: ${{ steps.repoliste.outputs.renamed }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          token: ${{ secrets.STATS_PAT }}
+          persist-credentials: false   # nothing below pushes with the job token
+
+      - name: Lese-Token je Organisation holen
+        id: estate
+        uses: ./.github/actions/estate-read-tokens
+        with:
+          client-id: ${{ vars.STATS_APP_CLIENT_ID }}
+          private-key: ${{ secrets.STATS_APP_PRIVATE_KEY }}
 
       # Membership gate for stats-config.json. It runs HERE and not in the PR
       # test job for one reason: it needs cross-org read access, and the only
-      # place STATS_PAT exists is this workflow. In the PR job the honest
+      # place the app's tokens exist is this workflow. In the PR job the honest
       # options would be "permanently red" or "skip when the secret is
       # missing" — and the second reports green for a check that never ran
       # (backlog #448: vacuity guards must be CODE, not prose).
@@ -54,7 +67,7 @@ jobs:
       # ASYMMETRIC since 2026-09-29 (Founder): only a configured repo that is
       # missing / archived / duplicated HALTS. A live repo that is merely not
       # yet configured publishes with the known set and sets the `unconfigured`
-      # output; "Neues Repo melden" below files the issue.
+      # output; "Neues Repo melden" in the job `report` files the issue.
       # Origin: one new repo froze the public number from 09-24 to 09-29.
       # Since 2026-11-17 (Founder, "Warnen + Ticket") a RENAMED entry also
       # publishes: the numbers use the resolved name, only stats-config's name
@@ -67,18 +80,18 @@ jobs:
       - name: Repo-Liste gegen GitHub pruefen
         id: repoliste
         env:
-          STATS_PAT: ${{ secrets.STATS_PAT }}
+          STATS_TOKENS: ${{ steps.estate.outputs.tokens }}
           STATS_CONFIG_RESOLVED: ${{ runner.temp }}/stats-config.resolved.json
         run: node scripts/check-repo-list.mjs
 
       # Commit-Aktivitaet fuer /commits. Laeuft NACH dem Listen-Gate (eine falsche Liste
-      # macht auch diese Zeitleiste falsch) und braucht denselben STATS_PAT, weil sonst die
+      # macht auch diese Zeitleiste falsch) und braucht dieselben Lese-Token, weil sonst die
       # privaten Repos unsichtbar waeren und die Kurve still zu flach liefe.
       # FAIL-SOFT im Gegensatz zum Gate darueber: ein Repo, dessen Statistik GitHub gerade
       # neu berechnet (202), zaehlt als unvollstaendig und wird auf der Seite ausgewiesen.
       - name: Commit-Aktivitaet erheben
         env:
-          STATS_PAT: ${{ secrets.STATS_PAT }}
+          STATS_TOKENS: ${{ steps.estate.outputs.tokens }}
           STATS_CONFIG_RESOLVED: ${{ runner.temp }}/stats-config.resolved.json
         run: node scripts/fetch-commit-activity.mjs
 
@@ -87,7 +100,7 @@ jobs:
 
       - name: Collect stats
         env:
-          STATS_PAT: ${{ secrets.STATS_PAT }}
+          STATS_TOKENS: ${{ steps.estate.outputs.tokens }}
           STATS_CONFIG_RESOLVED: ${{ runner.temp }}/stats-config.resolved.json
         run: |
           set -euo pipefail
@@ -119,10 +132,14 @@ jobs:
 
             echo "--- Processing ${LABEL} ---"
 
+            # The token of this repo's own organisation; another one cannot see it.
+            # -e with the step's `set -e` stops the job if the owner has none.
+            TOKEN=$(jq -rne --arg o "$OWNER" 'env.STATS_TOKENS | fromjson | .[$o] // empty')
+
             # Clone (shallow) for LoC count
             CLONE_URL="https://github.com/${REPO}.git"
             if [ "$PRIVATE" = "true" ]; then
-              CLONE_URL="https://x-access-token:${STATS_PAT}@github.com/${REPO}.git"
+              CLONE_URL="https://x-access-token:${TOKEN}@github.com/${REPO}.git"
             fi
             git clone --depth 1 --quiet "$CLONE_URL" "/tmp/repos/${NAME}" 2>/dev/null || {
               echo "  WARN: clone failed for ${LABEL}, skipping LoC"
@@ -138,7 +155,7 @@ jobs:
             # -L follows the 301 a renamed/org-moved repo returns; without it the
             # body is empty and the repo silently counts as 0 commits.
             COMMITS=$(curl -sfL \
-              -H "Authorization: Bearer ${STATS_PAT}" \
+              -H "Authorization: Bearer ${TOKEN}" \
               -H "Accept: application/vnd.github.v3+json" \
               "https://api.github.com/repos/${REPO}/contributors?per_page=100&anon=true" \
               | jq '[.[].contributions] | add // 0' 2>/dev/null || echo 0)
@@ -165,7 +182,7 @@ jobs:
               STATS_URL="https://api.github.com/repos/${REPO}/contents/${STATS_PATH}"
               [ -n "$STATS_REF" ] && STATS_URL="${STATS_URL}?ref=${STATS_REF}"
               if curl -sfL \
-                -H "Authorization: Bearer ${STATS_PAT}" \
+                -H "Authorization: Bearer ${TOKEN}" \
                 -H "Accept: application/vnd.github.v3.raw" \
                 "$STATS_URL" \
                 -o "/tmp/stats/${OWNER}__${NAME}.json" 2>/dev/null; then
@@ -185,7 +202,7 @@ jobs:
             # which is only for clone auth and can be stale). Fail-safe: a failed/empty fetch
             # has .private != "false" → counted private, name withheld (never a named leak).
             META=$(curl -sfL \
-              -H "Authorization: Bearer ${STATS_PAT}" \
+              -H "Authorization: Bearer ${TOKEN}" \
               -H "Accept: application/vnd.github+json" \
               "https://api.github.com/repos/${REPO}" 2>/dev/null || echo '{}')
             if [ "$(echo "$META" | jq -r '.private')" = "false" ]; then
@@ -382,11 +399,11 @@ jobs:
 
       # --- The test page's sum check, before anything reaches main (MASCHIN 2026-11-14, point 4) ---
       # /test-management asserts its sums while it is prerendered, so `next build` fails on a wrong
-      # sum. This job commits to main without a build: without this step a broken sum would land
+      # sum. The numbers reach main without a build: without this step a broken sum would land
       # and fail every deploy after it. Fail-CLOSED on purpose: the job stops, nothing is
-      # committed, yesterday's numbers stay live, and "Ausfall melden" below reports it.
+      # committed, yesterday's numbers stay live, and "Ausfall melden" in the job `report` says so.
       # Dependencies come from the lockfile (integrity-checked, install scripts off), not from a
-      # bare `npx --yes`: this job holds a write token, so nothing unpinned may run in it.
+      # bare `npx --yes`: this job holds the read tokens, so nothing unpinned may run in it.
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
@@ -399,36 +416,94 @@ jobs:
         run: npx --no-install tsx scripts/check-test-page-data.ts
 
       # The three repository counts (stats-config.json, public/repositories.json, the tile in
-      # public/stats.json) must agree. Checked HERE, after the write and before the commit, because
+      # public/stats.json) must agree. Checked HERE, after the write and before the handover, because
       # these files are generated only by this job; the PR suite (TC-CNT-078) used to demand it and
       # so turned every PR that adds a repository red (MASCHIN routing 2026-10-06, point 4).
       # Fail-CLOSED like the step above: nothing is committed, yesterday's numbers stay live.
       - name: Check repository counts
         run: node scripts/check-repo-inventory.mjs
 
-      - name: Commit and push
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add public/stats.json public/estate-test-scope.json public/repositories.json public/estate-test-scope-history.jsonl public/commit-activity.json
-          if git diff --staged --quiet; then
-            echo "No changes to stats — skipping commit"
-          else
-            git commit -m "chore: update daily stats"
-            git push
-          fi
+      # The only way out of this job. The five files are public on the site anyway; the full repo list
+      # with the private names stays in runner.temp and must never be added here.
+      # `if-no-files-found` only fires when ALL are missing; scripts/take-stats-files.sh counts them.
+      - name: Hand over the five files
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: stats-files
+          path: |
+            public/commit-activity.json
+            public/estate-test-scope-history.jsonl
+            public/estate-test-scope.json
+            public/repositories.json
+            public/stats.json
+          if-no-files-found: error
+          retention-days: 1
+
+  publish:
+    needs: update-stats
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: main-push   # holds the deploy key only, admits only main
+    permissions:
+      contents: read
+    steps:
+      # `ref: main`, not the run's commit: if main moved while the numbers were computed, the push
+      # goes on top of it instead of being refused. The scripts below come from this checkout, never
+      # from the artifact.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          persist-credentials: false   # the push uses the deploy key, not the job token
+
+      # Outside the checkout, so that a file of the artifact cannot land on a script or in .git.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: stats-files
+          path: ${{ runner.temp }}/stats-files
+
+      - name: Commit the five files
+        id: commit
+        env:
+          STATS_FILES: ${{ runner.temp }}/stats-files
+        run: bash scripts/take-stats-files.sh "$STATS_FILES"
+
+      - name: Push to main
+        if: steps.commit.outputs.changed == 'true'
+        env:
+          DEPLOY_KEY: ${{ secrets.MAIN_PUSH_DEPLOY_KEY }}
+        run: bash scripts/push-main.sh
+
+  # On main only: a trial run on a branch opens no issue and does not calm the dead man's switch.
+  report:
+    needs: [update-stats, publish]
+    if: always() && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    # `issues: write` steht NUR hier. Ohne diese Zeile scheitert `gh issue create` mit 403 — und zwar
+    # GENAU DANN, wenn der Lauf ohnehin schon rot ist, also in dem Moment, in dem die Meldung
+    # gebraucht wird. Ein Melder, der nur im Fehlerfall scheitert, ist schlimmer als keiner: im
+    # Protokoll sieht er aus wie ein funktionierender.
+    permissions:
+      contents: read
+      issues: write
+    env:
+      # `success` only if both jobs succeeded, otherwise the result of the first one that did not.
+      RUN_RESULT: ${{ needs.update-stats.result != 'success' && needs.update-stats.result || needs.publish.result }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       # --- Noch nicht gelistetes Repo: veroeffentlicht, aber gemeldet --------------------------
       # Laeuft NACH dem Push: die Veroeffentlichung darf nicht an der Meldung haengen. Scheitert
-      # die Meldung selbst, geht der Job rot und "Ausfall melden" darunter faengt das — ein
+      # die Meldung selbst, geht dieser Job rot und "Ausfall melden" darunter faengt das — ein
       # stummer Melder ist ausgeschlossen, ohne dass er die Zahl blockiert.
       # Eigener Titel-Marker: das ist kein Ausfall, sondern eine Aufgabe (dispatch:linus), und
       # soll nicht im selben Vorgang wie ein echter Stillstand verschwinden.
       - name: Neues Repo melden
-        if: steps.repoliste.outputs.unconfigured != ''
+        if: needs.publish.result == 'success' && needs.update-stats.outputs.unconfigured != ''
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          UNCONFIGURED: ${{ steps.repoliste.outputs.unconfigured }}
+          UNCONFIGURED: ${{ needs.update-stats.outputs.unconfigured }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           set -euo pipefail
@@ -455,10 +530,10 @@ jobs:
       # Die Zahlen stimmen (GitHub leitet den alten Namen um); veraltet ist nur der Name in
       # stats-config, und der erscheint auf /repositories und in der Benennung der Test-Seite.
       - name: Umbenanntes Repo melden
-        if: steps.repoliste.outputs.renamed != ''
+        if: needs.publish.result == 'success' && needs.update-stats.outputs.renamed != ''
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          RENAMED: ${{ steps.repoliste.outputs.renamed }}
+          RENAMED: ${{ needs.update-stats.outputs.renamed }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           set -euo pipefail
@@ -490,7 +565,8 @@ jobs:
       # gelesen (Founder-Auskunft 2026-08-27). Deshalb ein Issue: es bleibt offen, bis jemand es
       # schliesst, statt einmal vorbeizurauschen.
       #
-      # `if: failure()` heisst: ein vorheriger Schritt DIESES Jobs ist gescheitert. Was dieser
+      # DIE BEDINGUNG hat zwei Haelften: failure() faengt einen gescheiterten Schritt DIESES Jobs,
+      # RUN_RESULT die beiden Jobs davor (gescheitert, abgebrochen oder gar nicht gelaufen). Was dieser
       # Schritt NICHT faengt und auch nicht fangen kann: einen Lauf, der nie startet — ein Workflow,
       # der nicht laeuft, fuehrt keinen Meldeschritt aus. Dafuer gibt es stats-watchdog.yml, der
       # statt des Laufs das Alter der veroeffentlichten Zahl misst. Die beiden zusammen sind der
@@ -499,14 +575,14 @@ jobs:
       # Beide Melder teilen sich scripts/report-stats-outage.sh und denselben Titel-Marker, also
       # auch denselben Vorgang: ein Ausfall ist ein Ausfall, egal welcher der beiden ihn sieht.
       - name: Ausfall melden
-        if: failure()
+        if: failure() || env.RUN_RESULT != 'success'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           # Without a checked-out tree gh has no repository context of its own (planning #3022).
           GH_REPO: ${{ github.repository }}
           # ueber env statt direkt interpoliert — Script-Injection-Muster, siehe stats-watchdog.yml.
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-          JOB_STATUS: ${{ job.status }}
+          JOB_STATUS: ${{ env.RUN_RESULT != 'success' && env.RUN_RESULT || job.status }}
         run: |
           set -euo pipefail
           cat > /tmp/ausfall.md <<TXT
@@ -520,14 +596,16 @@ jobs:
           Welcher Schritt gescheitert ist, steht im verlinkten Protokoll. Haeufige Ursachen aus der
           Vergangenheit: eine Zeile in \`stats-config.json\`, die auf ein umbenanntes, archiviertes oder
           privat gewordenes Repo zeigt (das Listen-Tor haelt dann bewusst an, bevor falsche Zahlen
-          veroeffentlicht werden), oder ein abgelaufener \`STATS_PAT\`.
+          veroeffentlicht werden), oder ein fehlender Zugang
+          (App \`neckarshore-stats-reader\` in \`estate-read\` zum Lesen, Deploy-Key in \`main-push\` zum
+          Schreiben).
 
           Solange dieser Vorgang offen ist, kommentieren beide Melder hier hinein, statt neue Vorgaenge
           anzulegen. Schliessen, wenn wieder gruen — der Waechter meldet sich von selbst erneut.
           TXT
           # DER MELDER DARF NICHT AM CHECKOUT HAENGEN (planning #3022). Am 2026-10-02 bis 10-04 scheiterte
-          # der Checkout (abgelaufener STATS_PAT), und dieser Schritt starb mit exit 127, weil das Skript
-          # aus genau dem Baum kommt, der fehlte. Fehlt es, wird es mit dem Job-Token (nicht STATS_PAT)
+          # der Checkout (abgelaufenes persoenliches Token), und dieser Schritt starb mit exit 127, weil das Skript
+          # aus genau dem Baum kommt, der fehlte. Fehlt es, wird es mit dem Job-Token
           # ueber die API am Lauf-SHA geholt — dieselbe Datei, nur ohne Checkout.
           MELDER=scripts/report-stats-outage.sh
           if [ ! -f "$MELDER" ]; then
@@ -548,7 +626,7 @@ jobs:
       # merkt auch den Lauf, der gar nicht startet (Zeile neckarshore-website-update-stats in
       # dev-environment config/watchdogs.yaml, planning #3677).
       #
-      # MUSS DER LETZTE SCHRITT BLEIBEN: job.status soll das Ergebnis des ganzen Jobs sein.
+      # MUSS DER LETZTE SCHRITT BLEIBEN: gemeldet wird das Ergebnis aller drei Jobs, diesen eingeschlossen.
       # DARF DEN JOB NIE ROT MACHEN: continue-on-error, und ein fehlendes Secret ist eine Warnung.
       # BRAUCHT KEINEN CHECKOUT (planning #3022): der Schritt laeuft auch, wenn der Baum fehlt.
       # Die Ping-Adresse steht im Secret, nicht hier: das Repo ist oeffentlich, und wer die Adresse
@@ -558,7 +636,7 @@ jobs:
         continue-on-error: true
         env:
           PING_URL: ${{ secrets.STATS_HEALTHCHECK_URL }}
-          JOB_STATUS: ${{ job.status }}
+          JOB_STATUS: ${{ env.RUN_RESULT != 'success' && env.RUN_RESULT || job.status }}
         run: |
           if [ -z "${PING_URL}" ]; then
             echo "::warning::STATS_HEALTHCHECK_URL ist nicht gesetzt, kein Lebenszeichen gesendet."

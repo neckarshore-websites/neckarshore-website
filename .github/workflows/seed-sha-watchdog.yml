@@ -18,12 +18,11 @@
 # Gegenzug ist nicht der Takt, sondern der Kanal — dieser Wächter meldet in einen VORGANG, der offen
 # bleibt, bis ihn jemand schließt, statt in eine Mail, die vorbeirauscht.
 #
-# WARUM STATS_PAT: mehrere gestempelte Zeilen zeigen auf PRIVATE Repos. Ohne ihn wären sie dauerhaft
+# WARUM EIGENE LESE-TOKEN: mehrere gestempelte Zeilen zeigen auf PRIVATE Repos. Ohne sie wären sie dauerhaft
 # "unmessbar" und das Tor dauerhaft rot aus dem falschen Grund. Zeilen mit `id` statt `repo` sind
 # private Repos ohne freigegebenen Namen; sie erscheinen in Protokoll und Zusammenfassung als Nummer.
-#  OFFENGELEGT, NICHT NEBENBEI: das erweitert die
-# Abhängigkeit von einem stehenden Admin-Credential, die als #2030 bereits als eigener Vorgang steht.
-# Dieser Workflow führt kein neues Geheimnis ein — er benutzt das vorhandene und sagt es hier.
+# Die Token kommen je Lauf von der App, die auch update-stats.yml benutzt; sie kann nur lesen
+# (.github/actions/estate-read-tokens, planning #4961).
 name: Seed SHA Watchdog
 
 on:
@@ -51,6 +50,7 @@ jobs:
     name: Frische der Saat-SHAs pruefen
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    environment: estate-read   # holds the app's key, admits only main (see update-stats.yml)
     # Job-scoped statt workflow-scoped (#270 §1.3): nur dieser Job legt einen Vorgang an.
     permissions:
       contents: read
@@ -63,6 +63,13 @@ jobs:
           # git-Befehl aus, also hat die Job-Anmeldung in der lokalen git-Konfiguration nichts zu
           # suchen. Gleiche Begruendung wie in stats-watchdog.yml.
           persist-credentials: false
+
+      - name: Lese-Token je Organisation holen
+        id: estate
+        uses: ./.github/actions/estate-read-tokens
+        with:
+          client-id: ${{ vars.STATS_APP_CLIENT_ID }}
+          private-key: ${{ secrets.STATS_APP_PRIVATE_KEY }}
 
       # Kein `npm ci`: der Klassifikator ist abhaengigkeitsfrei. Ein Waechter, der erst einen
       # Abhaengigkeitsbaum installieren muss, hat mehr Ausfallgruende als das, was er bewacht.
@@ -80,8 +87,8 @@ jobs:
           # dort am Schwesterworkflow.)
           SCHWELLE_COMMITS: ${{ inputs.schwelle_commits || '100' }}
           SCHWELLE_TAGE: ${{ inputs.schwelle_tage || '45' }}
-          # Erreicht auch die drei privaten Repos. Siehe Kopfkommentar + #2030.
-          STATS_PAT: ${{ secrets.STATS_PAT }}
+          # Erreicht auch die privaten Repos. Siehe Kopfkommentar.
+          STATS_TOKENS: ${{ steps.estate.outputs.tokens }}
         run: |
           node scripts/check-seed-sha-freshness.mjs \
             estate-test-scope-seed.json "${SCHWELLE_COMMITS}" "${SCHWELLE_TAGE}"

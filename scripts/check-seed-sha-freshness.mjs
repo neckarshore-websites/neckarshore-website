@@ -47,6 +47,8 @@
 
 import fs from "node:fs";
 
+import { parseTokens, tokenFor } from "./estate-tokens.mjs";
+
 /** Schwellen als Zahlen IM REPO, nicht im Kopf (#2033 Zuschnitt). Herleitung:
  *  100 Commits — knapp unter dem gemessenen Ist-Abstand von 183, damit der bestehende Befund
  *  sofort feuert, und weit über dem, was ein normal laufendes Repo zwischen zwei Durchstichen
@@ -221,13 +223,33 @@ export function apiPath(row) {
   return row.repo ? `repos/${row.repo}` : `repositories/${row.id}`;
 }
 
+/**
+ * Pure. The tokens to try for a row. A row by name has exactly one, its org's. A row by number does
+ * not say its org, so every token is a candidate; the ones that cannot see the repo answer 404.
+ */
+export function tokensForRow(row, tokens) {
+  return row.repo ? [tokenFor(tokens, row.repo.split("/")[0])] : Object.values(tokens);
+}
+
+/** Asks with each candidate; only a 404 moves on to the next one, every other answer stands. */
+export async function measureRow(row, tokens, measureWith = measure) {
+  let result;
+  for (const token of tokensForRow(row, tokens)) {
+    result = await measureWith(apiPath(row), row.audited_sha, token);
+    if (result.status !== 404) break;
+  }
+  return result;
+}
+
 /** Holt Abstand + Commit-Datum für ein SHA. Trennt "nicht erreichbar" sauber von "0 Commits". */
 async function measure(path, sha, token) {
   const headers = { Accept: "application/vnd.github+json", "User-Agent": "seed-sha-watchdog" };
   if (token) headers.Authorization = `Bearer ${token}`;
   try {
     const res = await fetch(`https://api.github.com/${path}/compare/${sha}...HEAD`, { headers });
-    if (!res.ok) return { aheadBy: null, behindBy: null, shaDateISO: null, error: `GitHub-API ${res.status}` };
+    if (!res.ok) {
+      return { status: res.status, aheadBy: null, behindBy: null, shaDateISO: null, error: `GitHub-API ${res.status}` };
+    }
     const j = await res.json();
     // `ahead_by` aus Sicht des Vergleichs-Kopfes = wie viele Commits main dem SHA voraus ist.
     // `behind_by` ist die Gegenrichtung und wird gebraucht, weil ahead_by === 0 ZWEI Zustaende
@@ -252,7 +274,7 @@ async function main() {
   }
 
   const seed = JSON.parse(fs.readFileSync(seedPath, "utf8"));
-  const token = process.env.STATS_PAT || process.env.GH_TOKEN || "";
+  const tokens = parseTokens(process.env.STATS_TOKENS);
 
   const rows = [];
   for (const r of seed.repos ?? []) {
@@ -260,7 +282,7 @@ async function main() {
       rows.push({ repo: seedLabel(r), audited_sha: null, aheadBy: null, behindBy: null, shaDateISO: null });
       continue;
     }
-    const m = await measure(apiPath(r), r.audited_sha, token);
+    const m = await measureRow(r, tokens);
     rows.push({ repo: seedLabel(r), audited_sha: r.audited_sha, ...m });
   }
 

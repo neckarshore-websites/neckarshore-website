@@ -120,7 +120,7 @@ jobs:
       # UNPROTECTED stats-data branch via the job's contents:write GITHUB_TOKEN. No branch
       # protection guards stats-data, so this push needs no bypass actor, no PAT, and it
       # touches nothing on main. (This is the AD-59 shape; update-stats.yml still writes to
-      # main with secrets.STATS_PAT and is the named, dated exception tracked as #2030.)
+      # main, over a deploy key, and is the named, dated exception tracked as #2030.)
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
