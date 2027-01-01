@@ -54,7 +54,7 @@ const faqItems = [
   },
   {
     q: "Was kostet Nearshore-Entwicklung bei neckarshore.ai?",
-    a: "Ich bin deutlich kosteneffektiver als Big-4-Consultancies bei vergleichbarer Qualität. Durch KI-Beschleunigung liefere ich, wofür andere deutlich mehr Leute brauchen. Konkrete Preise bespreche ich mit euch im 30-Minuten Kennenlerntermin.",
+    a: "Ich bin deutlich kosteneffektiver als Big-4-Consultancies bei vergleichbarer Qualität. Durch KI-Beschleunigung liefere ich, wofür andere deutlich mehr Leute brauchen. Konkrete Preise bespreche ich mit Ihnen im 30-Minuten Kennenlerntermin.",
   },
   {
     q: "Wo sitzt neckarshore.ai?",
@@ -62,7 +62,7 @@ const faqItems = [
   },
   {
     q: "Ist neckarshore.ai DSGVO-konform?",
-    a: "Ja, DSGVO-Konformität ist hier Architekturentscheidung, keine Checkliste. Verschlüsselung, Tenant-Isolation und BYOLLM — eure Daten bleiben bei euch. Diese Website setzt keine Tracking-Cookies und lädt Inhalte fremder Anbieter nur für den Spam-Schutz des Kontaktformulars.",
+    a: "Ja, DSGVO-Konformität ist hier Architekturentscheidung, keine Checkliste. Verschlüsselung, Tenant-Isolation und BYOLLM — Ihre Daten bleiben bei Ihnen. Diese Website setzt keine Tracking-Cookies und lädt Inhalte fremder Anbieter nur für den Spam-Schutz des Kontaktformulars.",
   },
 ];
 
@@ -261,13 +261,13 @@ export default function Home() {
                   icon: Cpu,
                   title: "AI-Powered Development",
                   subtitle: "Software, schneller gebaut.",
-                  text: "Ich baue eure Software mit KI-Beschleunigung. Ein Senior-Architekt mit einem KI-gestützten Expertensystem liefert Delivery-Geschwindigkeit und -Breite, die normalerweise ein ganzes Team erfordert. NestJS, TypeScript, PostgreSQL — kein Spielzeug, sondern Production-Stack.",
+                  text: "Ich baue Ihre Software mit KI-Beschleunigung. Ein Senior-Architekt mit einem KI-gestützten Expertensystem liefert Delivery-Geschwindigkeit und -Breite, die normalerweise ein ganzes Team erfordert. NestJS, TypeScript, PostgreSQL — kein Spielzeug, sondern Production-Stack.",
                 },
                 {
                   icon: FileText,
                   title: "Documentation Automation",
                   subtitle: "Doku, die sich selbst schreibt.",
-                  text: `Das Flaggschiff-Produkt ${BRAND.PRODUCT_SHORT} generiert automatisch Compliance-Doku, technische Doku und Chatbot-Antworten aus eurem Git, Jira und Confluence. Fail-closed: lieber schweigen als lügen.`,
+                  text: `Das Flaggschiff-Produkt ${BRAND.PRODUCT_SHORT} generiert automatisch Compliance-Doku, technische Doku und Chatbot-Antworten aus Ihrem Git, Jira und Confluence. Fail-closed: lieber schweigen als lügen.`,
                 },
                 {
                   icon: Brain,
@@ -279,7 +279,7 @@ export default function Home() {
                   icon: Shield,
                   title: "DSGVO-by-Design",
                   subtitle: "Datenschutz als Architektur.",
-                  text: "BYOLLM: Eure Daten verlassen euer Haus nicht. Verschlüsselung. Tenant-Isolation. DSGVO ist hier keine Checkliste, sondern Architekturentscheidung.",
+                  text: "BYOLLM: Ihre Daten verlassen Ihr Haus nicht. Verschlüsselung. Tenant-Isolation. DSGVO ist hier keine Checkliste, sondern Architekturentscheidung.",
                 },
                 {
                   icon: TestTubeDiagonal,
@@ -290,7 +290,7 @@ export default function Home() {
                 {
                   icon: Users,
                   title: "Nearshore Partnership",
-                  subtitle: "Euer Team, erweitert.",
+                  subtitle: "Ihr Team, erweitert.",
                   text: "Gleiche Zeitzone, gleiche Sprache, gleiche Datenschutzstandards. Kein Offshore-Risiko, keine Big-4-Preise. Stuttgart-basiert, remote-first, skalierbar.",
                 },
               ].map((service) => (
@@ -401,7 +401,7 @@ export default function Home() {
               Bereit, näher zusammen­zuarbeiten?
             </h2>
             <p className="mt-6 text-lg leading-relaxed text-neutral-dark/80 dark:text-text-secondary">
-              30 Minuten Kennenlerntermin: Es geht um euer Projekt, nicht um Folien.
+              30 Minuten Kennenlerntermin: Es geht um Ihr Projekt, nicht um Folien.
             </p>
             <div className="mt-10 flex flex-col items-center gap-4 sm:flex-row sm:justify-center">
               <a
