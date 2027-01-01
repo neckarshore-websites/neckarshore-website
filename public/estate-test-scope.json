@@ -1,7 +1,7 @@
 {
   "byType": {
     "e2e": 1277,
-    "integration": 2536,
+    "integration": 2602,
     "smoke": 1,
     "unit": 5154
   },
@@ -79,7 +79,7 @@
       "total": 618
     },
     {
-      "audited_sha": "6ca41216468fce20e2f90785f817d2bd83e847c5",
+      "audited_sha": "3e24a465cdcb3465d3e86f19d28a39aabdc8afdc",
       "byType": {
         "e2e": 46,
         "unit": 163
@@ -101,7 +101,7 @@
       "total": 14
     },
     {
-      "audited_sha": "f6c3530df73e641eaffe12a1ad90ae4109983f61",
+      "audited_sha": "c1aea2c76ed2e705369549760d44e85ee1ac8dd7",
       "byType": {
         "e2e": 619,
         "unit": 483
@@ -149,14 +149,14 @@
     {
       "audited_sha": null,
       "byType": {
-        "integration": 2435,
+        "integration": 2501,
         "unit": 69
       },
       "endpoints": 0,
       "lenses": {},
       "private": true,
       "repo": "privates Repo",
-      "total": 2504
+      "total": 2570
     },
     {
       "audited_sha": null,
@@ -239,7 +239,7 @@
   "red": [],
   "reporting": 18,
   "repos": 20,
-  "total": 9127,
+  "total": 9193,
   "unmigrated": [
     "privates Repo",
     "ClearPath",
@@ -254,5 +254,5 @@
     "Omnopsis"
   ],
   "untyped_total": 159,
-  "updatedAt": "2026-12-28T12:44:33Z"
+  "updatedAt": "2027-01-01T12:03:21Z"
 }
