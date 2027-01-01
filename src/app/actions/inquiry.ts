@@ -5,6 +5,7 @@ import type SMTPTransport from "nodemailer/lib/smtp-transport";
 import { CAPTCHA_FORM_FIELD, verifyCaptchaToken } from "@/lib/captcha/verify";
 import { KONTAKT } from "@/lib/kontakt-config";
 import { honeypotAusgeloest } from "@/lib/honeypot";
+import { mailErrorCodes } from "@/lib/mail-error";
 import {
   CONFIRMATION_SUBJECT,
   buildConfirmationText,
@@ -203,7 +204,9 @@ export async function sendContact(
       text: textBody,
     });
     if (info.rejected.length > 0) {
-      console.error("[neckarshore Contact] SMTP rejected recipient(s)", info.rejected);
+      console.error(
+        `[neckarshore Contact] owner mail refused for some recipients: ${mailErrorCodes(info.rejectedErrors?.[0])}`,
+      );
       return {
         status: "error",
         message: TRANSPORT_FAILURE_MESSAGE,
@@ -231,12 +234,14 @@ export async function sendContact(
         text: buildConfirmationText(name, message),
       });
     } catch (err) {
-      console.error("[neckarshore Contact] confirmation copy failed", err);
+      console.error(
+        `[neckarshore Contact] confirmation copy failed: ${mailErrorCodes(err)}`,
+      );
     }
 
     return { status: "success" };
   } catch (err) {
-    console.error("[neckarshore Contact] SMTP send threw", err);
+    console.error(`[neckarshore Contact] owner mail failed: ${mailErrorCodes(err)}`);
     return {
       status: "error",
       message: TRANSPORT_FAILURE_MESSAGE,
