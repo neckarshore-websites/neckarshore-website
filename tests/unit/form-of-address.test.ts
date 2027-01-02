@@ -14,8 +14,12 @@ import { PRODUCT_FAQS } from "../../src/lib/product-faqs";
 const ROOT = join(import.meta.dirname, "../..");
 
 const DU = /(?<![\p{L}\d])([Dd]u|[Dd]ich|[Dd]ir|[Dd]ein(e|er|em|en|es)?)(?![\p{L}\d])/gu;
-/** "ihr" counts only before a verb in -t ("ihr entscheidet"): "ihr Modell" is a possessive. */
-const IHR = /(?<![\p{L}\d])([Ee]uch|[Ee]uer|[Ee]ure[rmns]?|[Ii]hr(?= \p{Ll}+t(?!\p{L})))(?![\p{L}\d])/gu;
+/**
+ * "ihr" counts only before a verb in -t ("ihr entscheidet"): "ihr Modell" is a possessive, and so is
+ * "Ihr selbst gehostetes Modell". The words in -t that are no verbs are named and
+ * skipped ("ihr selbst hostet" is an address again); add one when it is missing.
+ */
+const IHR = /(?<![\p{L}\d])([Ee]uch|[Ee]uer|[Ee]ure[rmns]?|[Ii]hr(?= (?:(?:erst|fast|jetzt|längst|meist|nicht|oft|selbst|sonst|zuerst|zuletzt) )*(?!(?:erst|fast|jetzt|längst|meist|nicht|oft|selbst|sonst|zuerst|zuletzt)(?!\p{L}))\p{Ll}+t(?!\p{L})))(?![\p{L}\d])/gu;
 
 function visible(code: string): string {
   return code.replace(/\/\*[\s\S]*?\*\//g, " ").replace(/^\s*\/\/.*$/gm, " ").replace(/\s+/g, " ");
@@ -45,6 +49,10 @@ test("no page, product text or component says 'ihr' to the reader", () => {
 
 test("the patterns tell an address from a possessive", () => {
   assert.equal(hits("Ihr entscheidet, und eure Daten bleiben bei euch.", IHR).length, 3);
+  for (const text of ["ihr selbst hostet", "ihr jetzt entscheidet", "wenn ihr nicht wollt", "ihr oft fragt"]) {
+    assert.equal(hits(text, IHR).length, 1, text);
+  }
+  assert.equal(hits("Ihr selbst gehostetes Modell, Ihr meist genutztes Werkzeug.", IHR).length, 0);
   assert.equal(hits("Ihr Projekt, ihr KI-Modell, neue Daten, teurer.", IHR).length, 0);
   assert.equal(hits("Du gibst dein Repo an.", DU).length, 2);
   assert.equal(hits("durch die Direktion, dirigieren", DU).length, 0);

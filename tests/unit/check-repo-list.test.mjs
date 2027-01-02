@@ -6,6 +6,7 @@ import {
   evaluate,
   report,
   findRenames,
+  renamedOutput,
   labelFor,
   maskable,
   namingProblems,
@@ -321,4 +322,26 @@ test("update-stats.yml prints labels, never the slug or the resolved list", () =
   );
   assert.ok(!code.some((l) => /\b(aggregate-test-scope\.sh|check-stats-staleness\.mjs) stats-config\.json/.test(l)));
   assert.ok(!code.some((l) => /cat .*RESOLVED/.test(l) && !/CONFIG=\$\(cat/.test(l)));
+});
+
+test("the renames handed to the next job never contain a masked name", () => {
+  // GitHub drops a job output that contains a masked value, and the issue is then never filed.
+  const metas = [
+    { id: 7, full_name: "o/was-public", private: true },
+    { id: 8, full_name: "o/new-name", private: false },
+  ];
+  const renamed = findRenames([
+    { configured: "o/was-public", resolved: labelFor(metas[0]), row: 3 },
+    { configured: "o/old-name", resolved: labelFor(metas[1]), row: 0 },
+  ]);
+  const out = renamedOutput(renamed);
+  assert.equal(out, "repos[3]>privat:id=7 o/old-name>o/new-name");
+  for (const slug of maskable(metas)) assert.ok(!out.includes(slug), `masked name in the output: ${slug}`);
+});
+
+test("the script hands over nothing but renamedOutput() and labels", () => {
+  const code = readFileSync(new URL("../../scripts/check-repo-list.mjs", import.meta.url), "utf8");
+  assert.match(code, /const pairs = renamedOutput\(verdict\.renamed\);/);
+  assert.match(code, /writeOutput\("renamed", pairs\)/);
+  assert.match(code, /resolved: labelFor\(meta\), row \}/);
 });

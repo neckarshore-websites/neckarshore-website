@@ -199,7 +199,16 @@ export function evaluate({ configured, live, archived = [], renamed = [] }) {
 export function findRenames(pairs) {
   return pairs
     .filter((p) => p.configured.toLowerCase() !== p.resolved.toLowerCase())
-    .map((p) => ({ from: p.configured, to: p.resolved }));
+    .map((p) => ({ from: p.configured, to: p.resolved, ...(p.row === undefined ? {} : { row: p.row }) }));
+}
+
+/**
+ * Pure. The renames as the next job gets them. A repo that went private is named by its row: its old
+ * name is now a private one and therefore masked, and GitHub drops a job output that contains a
+ * masked value, so the issue would never be filed.
+ */
+export function renamedOutput(renamed) {
+  return renamed.map((r) => `${r.to.startsWith("privat:id=") ? `repos[${r.row}]` : r.from}>${r.to}`).join(" ");
 }
 
 function renamedLines(renamed) {
@@ -335,11 +344,11 @@ export function findByNumber(all, id) {
 async function resolveConfigured(config, all, tokens) {
   const entries = [];
   const pairs = [];
-  for (const e of config.repos) {
+  for (const [row, e] of config.repos.entries()) {
     // Resolves renames: GitHub answers the old slug with the current full_name.
     const meta = await gh(`/repos/${e.owner}/${e.name}`, tokenFor(tokens, e.owner));
     entries.push({ entry: e, meta });
-    pairs.push({ configured: `${e.owner}/${e.name}`, resolved: labelFor(meta) });
+    pairs.push({ configured: `${e.owner}/${e.name}`, resolved: labelFor(meta), row });
   }
   for (const e of config.privateRepos) {
     // A number survives renames and org moves, so there is no pair to compare.
@@ -414,9 +423,9 @@ async function main() {
       writeOutput("unconfigured", verdict.missing.join(" "));
     }
     if (verdict.renamed.length) {
-      const pairs = verdict.renamed.map((r) => `${r.from}>${r.to}`);
-      console.log(`::warning::Alter Name in stats-config: ${pairs.join(", ")}`);
-      writeOutput("renamed", pairs.join(" "));
+      const pairs = renamedOutput(verdict.renamed);
+      console.log(`::warning::Alter Name in stats-config: ${pairs}`);
+      writeOutput("renamed", pairs);
     }
   }
 }
